@@ -1,6 +1,6 @@
 # ECHO WINGS — Symphony of the Sky
 
-**Fly solo. Build your squadron. Paint the sky.**
+**Golden hour over the bay. Fly solo. Build your squadron.**
 
 A 3D aerobatic airshow game built for make.fun's *Make the best flight game*
 bounty (`best-flight-game-20261220-1200`).
@@ -24,9 +24,11 @@ your own trajectories together.
   Inverted, Vertical Climb, Precision Pass, Formation Roll, Perfect Formation)
 - Live judges — Technique / Artistry / Synchronization — scored from actual
   gameplay, combo ×1–×5, crowd excitement with confetti
-- Azure Bay arena: turquoise sea, coastal city, rounded green mountains,
-  airshow stadium with crowd + live LED scoreboard, runway, hangars,
-  control tower, suspension bridge, balloons, boats, lighthouse
+- Azure Bay at sunset: amber-to-dusky-violet sky shader with a low sun,
+  deep blue dusk sea with a gold sun-glitter path and breathing foam line,
+  olive coastal hills, warm concrete city with lit windows, floodlit
+  airshow stadium with crowd + live LED scoreboard, runway edge lights,
+  hangars, control tower, suspension bridge, balloons, boats, lighthouse
 - SWIFT S1 aerobatic aircraft with pivoted control surfaces, bubble canopy,
   animated pilot (blinking, head tracking the formation, hands on the stick)
 - Full instruments: airspeed, altimeter, VSI, artificial horizon, heading,

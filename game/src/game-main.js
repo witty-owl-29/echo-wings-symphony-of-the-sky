@@ -12,24 +12,36 @@
   var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, preserveDrawingBuffer: true });
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputEncoding = THREE.sRGBEncoding;
-  renderer.toneMapping = THREE.LinearToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  /* ACES filmic roll-off keeps the amber horizon and metallic paint from
+     clipping while shadow detail survives — the realistic-sunset look. */
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.04;
   var scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xcfeaff, 1500, 4200);
+  scene.fog = new THREE.Fog(EW.SUNSET.fogColor, 1700, 4600);
   var camera = new THREE.PerspectiveCamera(66, 1, 0.5, 6000);
   camera.position.set(-260, 150, 420);
 
-  var hemi = new THREE.HemisphereLight(0xbfe9ff, 0x4d7a4a, 0.62);
+  /* Dusky violet sky bounce over warm earth bounce. */
+  var hemi = new THREE.HemisphereLight(EW.SUNSET.hemiSky, EW.SUNSET.hemiGround, 0.48);
   scene.add(hemi);
-  var sun = new THREE.DirectionalLight(0xfff2d8, 1.38);
-  sun.position.set(420, 620, -380);
+  /* Low warm sun over the sea: long soft shadows, golden rim light. The
+     light rig follows the camera along the shared sunset direction. */
+  var sun = new THREE.DirectionalLight(EW.SUNSET.sunColor, 1.62);
+  sun.position.copy(EW.SUNSET.dir).multiplyScalar(950);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -420; sun.shadow.camera.right = 420;
-  sun.shadow.camera.top = 420; sun.shadow.camera.bottom = -420;
-  sun.shadow.camera.far = 1800;
+  sun.shadow.camera.left = -460; sun.shadow.camera.right = 460;
+  sun.shadow.camera.top = 460; sun.shadow.camera.bottom = -460;
+  sun.shadow.camera.near = 80;
+  sun.shadow.camera.far = 2400;
   sun.shadow.bias = -0.0006;
+  sun.shadow.radius = 4;
   scene.add(sun); scene.add(sun.target);
+  /* Faint cool counter-fill from the north-west so the shadow side of the
+     hero aircraft stays readable against the dusk instead of going black. */
+  var duskFill = new THREE.DirectionalLight(0x5a6fa8, 0.30);
+  duskFill.position.set(-520, 420, -640);
+  scene.add(duskFill); scene.add(duskFill.target);
 
   function applyQuality() {
     var q = EW.QUALITY[save.settings.quality] || EW.QUALITY.high;
@@ -59,8 +71,8 @@
   var planes = [], trails = [];
   EW.PASSES.forEach(function (pass, i) {
     var plane = EW.createSwiftS1({
-      paint: pass.color, stripe: 0xf7faff, reg: pass.reg,
-      helmet: [0xffd166, 0x22d3ee, 0xff465c, 0xf7faff, 0xffd166][i],
+      paint: pass.color, stripe: 0xf2e6d4, reg: pass.reg,
+      helmet: [0xd9a84d, 0x4a6b7a, 0xb81f36, 0xf2e6d4, 0xd9a84d][i],
       suit: [0x1d4e79, 0x7a1f2b, 0x14532d, 0x3b2a63, 0x7a4a12][i]
     });
     plane.root.visible = false;
@@ -86,12 +98,12 @@
 
   /* Formation slot guide + corridor rings derived from the lead Echo. */
   var slotMarker = new THREE.Mesh(new THREE.TorusGeometry(6.5, 0.32, 8, 28),
-    new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.95 }));
+    new THREE.MeshBasicMaterial({ color: 0xffc37a, transparent: true, opacity: 0.95 }));
   slotMarker.visible = false;
   scene.add(slotMarker);
   var corridorRings = [0, 1, 2].map(function () {
     var r = new THREE.Mesh(new THREE.TorusGeometry(11, 0.4, 8, 30),
-      new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.75 }));
+      new THREE.MeshBasicMaterial({ color: 0x7fa8b0, transparent: true, opacity: 0.7 }));
     r.visible = false; scene.add(r); return r;
   });
   /* Confetti over the stadium at peak crowd excitement / finale. */
@@ -99,8 +111,8 @@
   var confettiPos = new Float32Array(600 * 3), confettiCol = new Float32Array(600 * 3);
   var confettiVel = [];
   (function () {
-    var cols = [new THREE.Color(0xff465c), new THREE.Color(0xffd166), new THREE.Color(0x22d3ee),
-                new THREE.Color(0x40e0a0), new THREE.Color(0x9b5de5)];
+    var cols = [new THREE.Color(0xc23a4a), new THREE.Color(0xd9a84d), new THREE.Color(0x3a7ab8),
+                new THREE.Color(0x2e9a72), new THREE.Color(0x8a6ab8)];
     for (var i = 0; i < 600; i++) {
       confettiPos.set([-40 + (Math.random() - 0.5) * 260, -50, -55 + (Math.random() - 0.5) * 180], i * 3);
       var c = cols[i % 5];
@@ -373,7 +385,7 @@
     replayBar.classList.add('hidden');
     EW.clearFeedback();
     promptText = index === 0 ? 'HOLD SPACE — SMOKE TO BEGIN YOUR SHOW' : 'MATCH YOUR ECHO — HOLD THE GOLD SLOT';
-    world.rings.forEach(function (r) { r.mesh.material.color.setHex(0x22d3ee); });
+    world.rings.forEach(function (r) { r.mesh.material.color.setHex(0xb87a26); });
     snapCameraBehind();
     updateScoreboard();
   }
@@ -583,7 +595,7 @@
       '<div><span>Crowd peak</span><b>' + Math.round(st.crowdPeak) + '%</b></div>' +
       '</div>' +
       '<p>' + kindText + '</p>' +
-      '<canvas id="results-path" width="560" height="150" style="width:100%;border-radius:10px;background:#0b2a4a;margin-top:10px"></canvas>' +
+      '<canvas id="results-path" width="560" height="150" style="width:100%;border-radius:10px;background:#2a2438;margin-top:10px"></canvas>' +
       '<div class="btn-row">' +
       '<button class="btn primary" id="rs-replay">🎬 WATCH REPLAY</button>' +
       '<button class="btn" id="rs-next">▶ NEXT SHOW</button>' +
@@ -600,10 +612,10 @@
     var c = document.getElementById('results-path');
     if (!c) return;
     var ctx = c.getContext('2d');
-    ctx.fillStyle = '#0b2a4a'; ctx.fillRect(0, 0, 560, 150);
-    ctx.fillStyle = '#2fd4c4'; ctx.fillRect(0, 104, 560, 46);
-    ctx.fillStyle = '#58b368'; ctx.fillRect(0, 88, 560, 18);
-    ctx.fillStyle = '#bfe9ff'; ctx.font = '800 12px Arial';
+    ctx.fillStyle = '#2a2438'; ctx.fillRect(0, 0, 560, 150);
+    ctx.fillStyle = '#14304e'; ctx.fillRect(0, 104, 560, 46);
+    ctx.fillStyle = '#4a5c38'; ctx.fillRect(0, 88, 560, 18);
+    ctx.fillStyle = '#e8c9a8'; ctx.font = '800 12px Arial';
     ctx.fillText('YOUR SQUADRON PATHS OVER AZURE BAY (top-down, from recordings)', 12, 18);
     recordings.forEach(function (rec, i) {
       if (!rec) return;
@@ -617,7 +629,7 @@
   }
 
   /* ---------------- workshop & settings ---------------- */
-  var PAINTS = [0xff2e4d, 0x1e90ff, 0xffb800, 0x12c98a, 0x9b5de5, 0xff8c42, 0x22d3ee, 0xf7faff];
+  var PAINTS = [0xa8162c, 0x1a5296, 0xc9840a, 0x0d6e4f, 0x5f3f96, 0xb85c2c, 0x40606e, 0xf2e6d4];
   function swatches(current, attr) {
     return '<div class="swatch-row">' + PAINTS.map(function (c) {
       return '<button class="swatch' + (c === current ? ' sel' : '') + '" data-' + attr + '="' + c +
@@ -896,7 +908,7 @@
       slotMarker.quaternion.copy(leadSample.quat);
       var slotScale = 1 + Math.sin(simTime * 5) * 0.08;
       slotMarker.scale.set(slotScale, slotScale, slotScale);
-      slotMarker.material.color.setHex(syncNow > 82 ? 0x40e0a0 : syncNow > 55 ? 0xffd166 : 0xff465c);
+      slotMarker.material.color.setHex(syncNow > 82 ? 0x2e9a72 : syncNow > 55 ? 0xd9a84d : 0xc23a4a);
       corridorRings.forEach(function (ring, k) {
         var future = EW.sampleRecording(recordings[passIndex - 1],
           state.time + recordings[passIndex - 1][0].t + (k + 1) * 2.6, {});
@@ -935,7 +947,7 @@
     var ring = world.rings[ringIndex % world.rings.length];
     world.rings.forEach(function (r, i) {
       var active = i === ringIndex % world.rings.length;
-      r.mesh.material.color.setHex(active ? 0xffd166 : 0x22d3ee);
+      r.mesh.material.color.setHex(active ? 0xffc37a : 0xb87a26);
       r.mesh.material.opacity = active ? 1 : 0.55;
     });
     if (ringCooldown === 0 && state.pos.distanceTo(ring.pos) < 16.5) {
@@ -984,7 +996,7 @@
       state: state, objective: objectiveText(),
       timeRemaining: mode === 'free' ? 0 : passDuration - (state ? state.time : 0),
       freeFlight: mode === 'free',
-      passPips: mode === 'free' ? '<span style="color:#ffd166">FREE FLIGHT</span>' : passPips(),
+      passPips: mode === 'free' ? '<span style="color:#ffc37a">FREE FLIGHT</span>' : passPips(),
       score: score, combo: combo, best: save.best,
       squadPips: squadPips(), crowd: crowd,
       judges: j, sync: syncNow, echoDistance: echoDistance,
@@ -1041,8 +1053,10 @@
     var dt = Math.min(clock.getDelta(), 0.1);
     if (screen !== 'paused') simTime += dt;
     world.update(simTime, crowd, dt);
-    sun.position.set(camera.position.x + 420, 620, camera.position.z - 380);
+    sun.position.copy(camera.position).addScaledVector(EW.SUNSET.dir, 950);
     sun.target.position.copy(camera.position);
+    duskFill.position.set(camera.position.x - 520, camera.position.y + 420, camera.position.z - 640);
+    duskFill.target.position.copy(camera.position);
     if (confettiActive > 0) {
       confettiActive -= dt;
       for (var i = 0; i < 600; i++) {

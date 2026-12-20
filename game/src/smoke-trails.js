@@ -27,7 +27,8 @@
     mesh.renderOrder = 5;
     scene.add(mesh);
     var baseColor = new THREE.Color(colorHex);
-    var skyFade = new THREE.Color(0xd8f1ff);
+    /* Old smoke dissolves into warm dusk haze, not daytime sky blue. */
+    var skyFade = new THREE.Color(0xa87a72);
     var lastEmit = null;
     var dir = new THREE.Vector3(), side = new THREE.Vector3(), camDir = new THREE.Vector3(), tmpC = new THREE.Color();
 
@@ -76,7 +77,7 @@
           positions[o] = cx - side.x * width; positions[o + 1] = cy - side.y * width; positions[o + 2] = cz - side.z * width;
           positions[o + 3] = cx + side.x * width; positions[o + 4] = cy + side.y * width; positions[o + 5] = cz + side.z * width;
           var fade = Math.pow(1 - age / LIFE, 0.75);
-          tmpC.copy(p.color).lerp(skyFade, (1 - fade) * 0.45);
+          tmpC.copy(p.color).lerp(skyFade, (1 - fade) * 0.28);
           /* Bright core colour early, soft atmospheric fade late. */
           colors[o] = tmpC.r; colors[o + 1] = tmpC.g; colors[o + 2] = tmpC.b;
           colors[o + 3] = tmpC.r; colors[o + 4] = tmpC.g; colors[o + 5] = tmpC.b;

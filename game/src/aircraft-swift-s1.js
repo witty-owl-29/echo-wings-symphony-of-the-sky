@@ -6,8 +6,11 @@
   var EW = window.EW;
   var std = EW.standardMaterial;
 
+  /* Real metallic airshow paint: clearcoat-like sheen from low roughness
+     and moderate metalness, so the setting sun streaks along the fuselage
+     while the colour itself stays deep and readable. */
   function paintMat(color) {
-    return new THREE.MeshStandardMaterial({ color: color, roughness: 0.38, metalness: 0.22 });
+    return new THREE.MeshStandardMaterial({ color: color, roughness: 0.30, metalness: 0.38 });
   }
 
   /* Fuselage from a lathe profile, squashed to an elliptical section. Nose -z. */
@@ -37,7 +40,7 @@
     [-1, 1].forEach(function (s) {
       for (var i = 0; i < 2; i++) {
         var stripeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.3 - i * 0.1, 4.6),
-          paintMat(i === 0 ? stripe : 0x08172d));
+          paintMat(i === 0 ? stripe : 0x241c2c));
         stripeMesh.position.set(s * (0.99 - i * 0.06), 0.12 - i * 0.38, 0.15);
         stripeMesh.rotation.x = 0.045;
         group.add(stripeMesh);
@@ -176,7 +179,7 @@
       var blade = new THREE.Mesh(bladeGeo, std(0x232c38, 0.4, 0.3));
       blade.rotation.z = i * Math.PI * 2 / 3;
       blade.rotation.y = 0.42;                 /* blade pitch */
-      var tipBand = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.12), paintMat(0xffd166));
+      var tipBand = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.12), paintMat(0xd9a84d));
       tipBand.position.y = 1.86;
       var holder = new THREE.Group();
       holder.rotation.z = i * Math.PI * 2 / 3;
@@ -270,12 +273,12 @@
       paintMat(helmetColor));
     helmet.scale.set(0.95, 1.05, 1); helmet.position.y = 0.08; helmet.rotation.x = -0.22;
     headGroup.add(helmet);
-    var helmetStripe = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.07, 8, 20, Math.PI), paintMat(0xff465c));
+    var helmetStripe = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.07, 8, 20, Math.PI), paintMat(0xb81f36));
     helmetStripe.rotation.y = Math.PI / 2; helmetStripe.rotation.z = 0.1;
     helmetStripe.position.y = 0.1;
     headGroup.add(helmetStripe);
     var visor = new THREE.Mesh(new THREE.SphereGeometry(0.47, 18, 10, -0.75, 1.5, 1.05, 0.62),
-      new THREE.MeshStandardMaterial({ color: 0x35c4e8, roughness: 0.12, metalness: 0.45, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+      new THREE.MeshStandardMaterial({ color: 0xd97a3a, roughness: 0.10, metalness: 0.65, transparent: true, opacity: 0.62, side: THREE.DoubleSide }));
     visor.rotation.y = Math.PI; visor.position.y = 0.1;
     headGroup.add(visor);
     [-1, 1].forEach(function (s) {
@@ -326,7 +329,7 @@
     group.add(headrest);
     /* Bubble canopy: transparent shell + frame arcs. */
     var canopy = new THREE.Mesh(new THREE.SphereGeometry(1.02, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.62),
-      new THREE.MeshStandardMaterial({ color: 0xbfe9ff, roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false }));
+      new THREE.MeshStandardMaterial({ color: 0xe8b48a, roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.30, side: THREE.DoubleSide, depthWrite: false }));
     canopy.scale.set(0.82, 0.95, 1.75);
     canopy.position.set(0, 0.62, 0.28);
     group.add(canopy);
@@ -355,7 +358,7 @@
     var stick = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.85, 8), std(0x1c242e, 0.7));
     stick.position.y = 0.42;
     stickPivot.add(stick);
-    var grip = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), std(0xff465c, 0.6));
+    var grip = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), std(0x8a3324, 0.6));
     grip.position.y = 0.88;
     stickPivot.add(grip);
     group.add(stickPivot);

@@ -20,9 +20,9 @@
     horizon.translate(cx, cy);
     horizon.rotate(-rollDeg * Math.PI / 180);
     var pitchPx = clamp(pitchDeg, -60, 60) * 1.15;
-    horizon.fillStyle = '#3fa9e0'; horizon.fillRect(-w, -h + pitchPx, w * 2, h);
-    horizon.fillStyle = '#7a5c38'; horizon.fillRect(-w, pitchPx, w * 2, h);
-    horizon.fillStyle = '#ffffff'; horizon.fillRect(-w, pitchPx - 1.5, w * 2, 3);
+    horizon.fillStyle = '#8a5f6e'; horizon.fillRect(-w, -h + pitchPx, w * 2, h);
+    horizon.fillStyle = '#4a3826'; horizon.fillRect(-w, pitchPx, w * 2, h);
+    horizon.fillStyle = '#f2e6d4'; horizon.fillRect(-w, pitchPx - 1.5, w * 2, 3);
     horizon.strokeStyle = 'rgba(255,255,255,.75)'; horizon.lineWidth = 1.6;
     [-30, -15, 15, 30].forEach(function (deg) {
       var y = pitchPx - deg * 1.15, len = deg % 30 === 0 ? 26 : 15;
@@ -30,12 +30,12 @@
     });
     horizon.restore();
     /* Fixed aircraft symbol + roll pointer. */
-    horizon.strokeStyle = '#ffd166'; horizon.lineWidth = 3.4; horizon.lineCap = 'round';
+    horizon.strokeStyle = '#ffc37a'; horizon.lineWidth = 3.4; horizon.lineCap = 'round';
     horizon.beginPath();
     horizon.moveTo(cx - 34, cy); horizon.lineTo(cx - 11, cy); horizon.lineTo(cx - 11, cy + 7);
     horizon.moveTo(cx + 34, cy); horizon.lineTo(cx + 11, cy); horizon.lineTo(cx + 11, cy + 7);
     horizon.stroke();
-    horizon.fillStyle = '#ffd166';
+    horizon.fillStyle = '#ffc37a';
     horizon.beginPath(); horizon.arc(cx, cy, 3.4, 0, 6.29); horizon.fill();
     var rollRad = -rollDeg * Math.PI / 180;
     horizon.beginPath();
@@ -48,16 +48,16 @@
   /* The 3D cockpit panel: six round gauges drawn from live state. */
   EW.drawCockpitPanel = function (panelTex, state, sync) {
     var ctx = panelTex.ctx, w = 512, h = 256;
-    ctx.fillStyle = '#16222f'; ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#22d3ee'; ctx.font = '900 25px Arial'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#241c2c'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#e8a37e'; ctx.font = '900 25px Arial'; ctx.textAlign = 'center';
     ctx.fillText('SWIFT S1 · ECHO WINGS', w / 2, 34);
     function gauge(cx, cy, r, frac, label, value, color) {
       ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.29);
-      ctx.fillStyle = '#0b1624'; ctx.fill();
-      ctx.strokeStyle = '#3d5a73'; ctx.lineWidth = 4; ctx.stroke();
+      ctx.fillStyle = '#17121f'; ctx.fill();
+      ctx.strokeStyle = '#6d5a4a'; ctx.lineWidth = 4; ctx.stroke();
       for (var i = 0; i <= 10; i++) {
         var a = Math.PI * 0.75 + i / 10 * Math.PI * 1.5;
-        ctx.strokeStyle = '#bfe9ff'; ctx.lineWidth = 2.4;
+        ctx.strokeStyle = '#e8d5ba'; ctx.lineWidth = 2.4;
         ctx.beginPath();
         ctx.moveTo(cx + Math.cos(a) * (r - 9), cy + Math.sin(a) * (r - 9));
         ctx.lineTo(cx + Math.cos(a) * (r - 3), cy + Math.sin(a) * (r - 3));
@@ -69,27 +69,27 @@
       ctx.lineTo(cx + Math.cos(na) * (r - 13), cy + Math.sin(na) * (r - 13)); ctx.stroke();
       ctx.fillStyle = '#ffffff'; ctx.font = '900 21px Arial';
       ctx.fillText(value, cx, cy + r * 0.52);
-      ctx.fillStyle = '#8fd8f2'; ctx.font = '800 15px Arial';
+      ctx.fillStyle = '#c9a888'; ctx.font = '800 15px Arial';
       ctx.fillText(label, cx, cy + r + 19);
     }
-    gauge(82, 118, 58, state.airspeed * 3.6 / 420, 'KM/H', Math.round(state.airspeed * 3.6), '#ffd166');
-    gauge(206, 118, 58, state.altitude / 500, 'ALT M', Math.round(state.altitude), '#22d3ee');
-    gauge(330, 118, 58, (state.headingDeg % 360) / 360, 'HEADING', Math.round(state.headingDeg) + '°', '#40e0a0');
-    gauge(448, 104, 46, state.rpm / 3000, 'RPM', Math.round(state.rpm), '#ff465c');
+    gauge(82, 118, 58, state.airspeed * 3.6 / 420, 'KM/H', Math.round(state.airspeed * 3.6), '#ffc37a');
+    gauge(206, 118, 58, state.altitude / 500, 'ALT M', Math.round(state.altitude), '#7fa8b0');
+    gauge(330, 118, 58, (state.headingDeg % 360) / 360, 'HEADING', Math.round(state.headingDeg) + '°', '#5a9a72');
+    gauge(448, 104, 46, state.rpm / 3000, 'RPM', Math.round(state.rpm), '#c23a4a');
     /* Artificial horizon miniature + sync readout. */
     ctx.save();
     ctx.beginPath(); ctx.arc(448, 205, 34, 0, 6.29); ctx.clip();
     ctx.translate(448, 205); ctx.rotate(-state.rollDeg * Math.PI / 180);
     var pp = clamp(state.pitchDeg, -50, 50) * 0.7;
-    ctx.fillStyle = '#3fa9e0'; ctx.fillRect(-40, -40 + pp, 80, 40);
-    ctx.fillStyle = '#7a5c38'; ctx.fillRect(-40, pp, 80, 40);
+    ctx.fillStyle = '#8a5f6e'; ctx.fillRect(-40, -40 + pp, 80, 40);
+    ctx.fillStyle = '#4a3826'; ctx.fillRect(-40, pp, 80, 40);
     ctx.restore();
-    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3;
+    ctx.strokeStyle = '#ffc37a'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(428, 205); ctx.lineTo(468, 205); ctx.stroke();
     ctx.fillStyle = '#f7faff'; ctx.font = '900 22px Arial'; ctx.textAlign = 'left';
     ctx.fillText('G ' + state.gForce.toFixed(1), 36, 232);
     ctx.fillText('FUEL ' + Math.round(state.fuel) + '%', 150, 232);
-    ctx.fillStyle = sync === null ? '#8fd8f2' : '#40e0a0';
+    ctx.fillStyle = sync === null ? '#c9a888' : '#5a9a72';
     ctx.fillText(sync === null ? 'SOLO' : 'SYNC ' + Math.round(sync) + '%', 292, 232);
     panelTex.texture.needsUpdate = true;
   };
@@ -111,12 +111,12 @@
     var remain = Math.max(0, view.timeRemaining);
     els['hud-timer'].textContent = view.freeFlight ? 'FREE' :
       Math.floor(remain / 60) + ':' + ('0' + Math.floor(remain % 60)).slice(-2);
-    els['hud-timer'].style.color = remain < 6 && !view.freeFlight ? '#ff465c' : '#ffffff';
+    els['hud-timer'].style.color = remain < 6 && !view.freeFlight ? '#e86a5a' : '#ffffff';
     els['hud-passpips'].innerHTML = view.passPips;
     els['hud-heading'].textContent = 'HDG ' + ('00' + Math.round(s.headingDeg)).slice(-3) + '°';
     els['hud-score'].textContent = EW.formatScore(view.score);
     els['hud-combo'].textContent = 'COMBO ×' + view.combo;
-    els['hud-combo'].style.color = view.combo >= 4 ? '#ff465c' : '#ffd166';
+    els['hud-combo'].style.color = view.combo >= 4 ? '#e86a5a' : '#ffc37a';
     els['hud-best'].textContent = 'BEST ' + EW.formatScore(view.best);
     els['hud-alt'].textContent = Math.round(s.altitude) + ' m';
     els['hud-vsi'].textContent = (s.verticalSpeed >= 0 ? '+' : '') + s.verticalSpeed.toFixed(1) + ' m/s';
@@ -139,7 +139,7 @@
     els['hud-smoke'].style.width = smokePct + '%';
     els['hud-smoke-num'].textContent = Math.round(smokePct) + '%';
     els['hud-fuel'].style.width = clamp(s.fuel, 0, 100) + '%';
-    els['hud-fuel'].style.background = s.fuel < 22 ? '#ff465c' : '#ffd166';
+    els['hud-fuel'].style.background = s.fuel < 22 ? '#c23a4a' : '#d9a84d';
     els['hud-gforce'].textContent = s.gForce.toFixed(1) + ' G';
     els['hud-prompt'].textContent = view.prompt || '';
     els['hud-warning'].textContent = view.warning || '';

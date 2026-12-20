@@ -3,25 +3,28 @@
   'use strict';
   var EW = window.EW = window.EW || {};
 
+  /* Golden-hour palette: deep metallic airshow paint, warm amber accents
+     and dusky blue-violet shadows — saturated enough to read at thumbnail
+     size, never neon. */
   EW.PALETTE = {
-    navy: 0x08172d, cyan: 0x22d3ee, coral: 0xff465c, gold: 0xffd166,
-    emerald: 0x40e0a0, violet: 0x9b5de5, white: 0xf7faff
+    navy: 0x1d1626, cyan: 0x5a8a94, coral: 0xc23a3a, gold: 0xd9a84d,
+    emerald: 0x2e7a5a, violet: 0x6d5a8a, white: 0xf2e6d4
   };
 
   /* The five squadron passes: each pass adds one Echo in a new colour. */
   EW.PASSES = [
-    { name: 'CRIMSON', color: 0xff2e4d, css: '#ff2e4d', smoke: 0xe8112d, lane: -28, reg: 'EW-01' },
-    { name: 'AZURE',   color: 0x1e90ff, css: '#1e90ff', smoke: 0x0b7fd4, lane: -14, reg: 'EW-02' },
-    { name: 'GOLD',    color: 0xffb800, css: '#ffb800', smoke: 0xf5a300, lane: 0,   reg: 'EW-03' },
-    { name: 'EMERALD', color: 0x12c98a, css: '#12c98a', smoke: 0x00b36b, lane: 14,  reg: 'EW-04' },
-    { name: 'VIOLET',  color: 0x9b5de5, css: '#9b5de5', smoke: 0x7d3fd1, lane: 28,  reg: 'EW-05' }
+    { name: 'CRIMSON', color: 0xa8162c, css: '#b82a3e', smoke: 0xa8162c, lane: -28, reg: 'EW-01' },
+    { name: 'AZURE',   color: 0x1a5296, css: '#2e6aa8', smoke: 0x1a5a9e, lane: -14, reg: 'EW-02' },
+    { name: 'GOLD',    color: 0xc9840a, css: '#cf9426', smoke: 0xd98a0d, lane: 0,   reg: 'EW-03' },
+    { name: 'EMERALD', color: 0x0d6e4f, css: '#1a8560', smoke: 0x0d7a4c, lane: 14,  reg: 'EW-04' },
+    { name: 'VIOLET',  color: 0x5f3f96, css: '#7a58a8', smoke: 0x62389e, lane: 28,  reg: 'EW-05' }
   ];
 
   EW.SMOKE_COLORS = [
-    { name: 'Crimson', hex: 0xff465c }, { name: 'Electric blue', hex: 0x22a8ee },
-    { name: 'Golden', hex: 0xffd166 }, { name: 'Emerald', hex: 0x40e0a0 },
-    { name: 'Violet', hex: 0x9b5de5 }, { name: 'Pure white', hex: 0xf7faff },
-    { name: 'Sunset', hex: 0xff8c42 }, { name: 'Cyan', hex: 0x22d3ee }
+    { name: 'Crimson', hex: 0xc23a4a }, { name: 'Dusk blue', hex: 0x3a7ab8 },
+    { name: 'Golden', hex: 0xd9a84d }, { name: 'Emerald', hex: 0x2e9a72 },
+    { name: 'Violet', hex: 0x8a6ab8 }, { name: 'Warm white', hex: 0xf2e6d4 },
+    { name: 'Sunset', hex: 0xd97a3a }, { name: 'Slate teal', hex: 0x5a8a94 }
   ];
 
   EW.UPGRADES = [
@@ -46,7 +49,7 @@
     return {
       stars: 260, best: 0, medals: 0,
       upgrades: { engine: 0, roll: 0, stability: 0, smoke: 0, boost: 0 },
-      paint: 0xff2e4d, stripe: 0xf7faff, helmet: 0xffd166, reg: 'EW-07',
+      paint: 0xa8162c, stripe: 0xf2e6d4, helmet: 0xd9a84d, reg: 'EW-07',
       smokeColor: 0,
       settings: { quality: 'high', invertPitch: false, sensitivity: 1, assist: true, volume: 0.7, muted: false }
     };
