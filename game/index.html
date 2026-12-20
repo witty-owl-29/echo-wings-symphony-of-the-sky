@@ -35,6 +35,12 @@
     <div id="hud-squad"></div>
     <div class="tape-label">CROWD</div>
     <div class="bar"><div id="hud-crowd" class="bar-fill crowd"></div></div>
+    <div class="tape-label">AOA / STALL</div>
+    <div id="hud-aoa" class="tape-value small">0° · +0 km/h</div>
+    <div class="tape-label">WIND</div>
+    <div id="hud-wind" class="tape-value small">0 km/h · 000°</div>
+    <div class="tape-label">NEXT RING</div>
+    <div id="hud-ring" class="tape-value small">— m · 000°</div>
   </div>
   <div id="hud-right" class="panel">
     <div class="tape-label">SPEED</div>
@@ -45,6 +51,12 @@
     <div id="hud-rpm" class="tape-value small">0 rpm</div>
     <div class="tape-label">JUDGES</div>
     <div id="hud-judges">TEC – · ART – · SYN –</div>
+    <div class="tape-label">ENGINE / BOOST</div>
+    <div id="hud-engine" class="tape-value small">104°C · 0%</div>
+    <div class="tape-label">FLOW / ENDUR</div>
+    <div id="hud-flow" class="tape-value small">0%/min · 0 min</div>
+    <div class="tape-label">DAMAGE</div>
+    <div id="hud-damage" class="tape-value small">0%</div>
   </div>
   <div id="hud-bottomcenter" class="panel">
     <canvas id="horizon" width="132" height="92"></canvas>
@@ -52,8 +64,10 @@
       <div class="bar-row"><span>SYNC</span><div class="bar wide"><div id="hud-sync" class="bar-fill sync"></div></div><b id="hud-sync-num">—</b></div>
       <div class="bar-row"><span>SMOKE</span><div class="bar wide"><div id="hud-smoke" class="bar-fill smoke"></div></div><b id="hud-smoke-num">100%</b></div>
       <div class="bar-row"><span>FUEL</span><div class="bar wide"><div id="hud-fuel" class="bar-fill fuel"></div></div><b id="hud-gforce">1.0 G</b></div>
+      <div id="hud-micro">SLIP 0.0 · ECHO GAP — · SYNC TREND —</div>
     </div>
   </div>
+  <div id="conductor"></div>
   <div id="hud-marker">＋</div>
   <div id="hud-feedback"></div>
   <div id="hud-prompt"></div>
@@ -84,7 +98,7 @@
       <button data-action="settings" class="menu-btn">☰ SETTINGS <small>quality · controls · sound</small></button>
       <button data-action="replay" class="menu-btn" id="menu-replay-btn">🎬 REPLAY THEATER <small>watch your last squadron</small></button>
     </div>
-    <div id="menu-controls">A/D roll · W/S pitch · Q/E rudder · SHIFT throttle · SPACE smoke · B boost · C camera · F level · P pause · R retry</div>
+    <div id="menu-controls">A/D roll · W/S pitch · Q/E rudder · SHIFT throttle · SPACE smoke · B boost · <b>1/2/3 accept a Conductor call</b> · C camera · F level · P pause · R retry</div>
     <div id="menu-wallet"></div>
   </div>
 </div>
@@ -108,6 +122,7 @@
 <script src="src/smoke-trails.js"></script>
 <script src="src/echo-recorder.js"></script>
 <script src="src/maneuver-detector.js"></script>
+<script src="src/conductor-calls.js"></script>
 <script src="src/hud-instruments.js"></script>
 <script src="src/game-main.js"></script>
 </body>

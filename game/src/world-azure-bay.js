@@ -680,6 +680,61 @@
     return rings;
   }
 
+  /* Showground density: striped airshow pylons marking the display line,
+     dusk searchlight beams sweeping from the stadium, and flag rows along
+     the crowd line — all muted canvas/paint colours under sunset light. */
+  function buildShowground(scene, animated) {
+    var g = new THREE.Group();
+    var pylonCols = [0x9a4a50, 0xe8dcc8, 0x4a6d8c, 0xe8dcc8, 0xb08a4c];
+    [[-260, 210], [-90, 320], [110, 380], [300, 250], [330, 40], [-330, 30]].forEach(function (p, i) {
+      var baseY = Math.max(EW.terrainHeight(p[0], p[1]), 1);
+      for (var band = 0; band < 5; band++) {
+        var seg = new THREE.Mesh(new THREE.CylinderGeometry(3.4 - band * 0.42, 3.7 - band * 0.42, 11, 12),
+          standard(pylonCols[(band + i) % pylonCols.length], 0.8));
+        seg.position.set(p[0], baseY + 5.5 + band * 11, p[1]);
+        seg.castShadow = true;
+        g.add(seg);
+      }
+      var cap = new THREE.Mesh(new THREE.SphereGeometry(1.6, 10, 8), standard(0x8e2f38, 0.6));
+      cap.position.set(p[0], baseY + 57, p[1]);
+      g.add(cap);
+    });
+    var beams = [];
+    [[-150, -130], [70, -130], [-150, 30], [70, 30]].forEach(function (p, i) {
+      var pivot = new THREE.Group();
+      pivot.position.set(p[0], 16, p[1]);
+      var beam = new THREE.Mesh(new THREE.ConeGeometry(11, 340, 14, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xe8d9b8, transparent: true, opacity: 0.032,
+          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      beam.position.y = 170;
+      pivot.add(beam);
+      var lamp = new THREE.Mesh(new THREE.SphereGeometry(2.2, 10, 8),
+        new THREE.MeshBasicMaterial({ color: 0xf2e2c0 }));
+      pivot.add(lamp);
+      g.add(pivot);
+      beams.push({ pivot: pivot, phase: i * 1.63 });
+    });
+    var flagCols = [0x9a4a50, 0xb08a4c, 0x466f5c, 0x4a6d8c, 0x685c7e];
+    for (var f = 0; f < 28; f++) {
+      var fx = -230 + f * 11, fz = 88 + Math.sin(f * 0.7) * 6;
+      var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 13, 6), standard(0x6d5a4a, 0.8));
+      pole.position.set(fx, Math.max(EW.terrainHeight(fx, fz), 1) + 6.5, fz);
+      g.add(pole);
+      var flag = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 2.4),
+        new THREE.MeshStandardMaterial({ color: flagCols[f % flagCols.length],
+          roughness: 0.9, side: THREE.DoubleSide }));
+      flag.position.set(fx + 2.3, pole.position.y + 5.2, fz);
+      g.add(flag);
+    }
+    scene.add(g);
+    animated.push(function (t, excitement) {
+      beams.forEach(function (b) {
+        b.pivot.rotation.z = Math.sin(t * 0.24 + b.phase) * 0.42;
+        b.pivot.rotation.x = Math.cos(t * 0.19 + b.phase * 1.3) * 0.3;
+      });
+    });
+  }
+
   EW.createAzureBay = function (scene) {
     var animated = [];
     buildSky(scene);
@@ -691,6 +746,7 @@
     buildAirfield(scene, animated);
     buildBridgeAndBoats(scene, animated);
     buildBalloonsAndClouds(scene, animated);
+    buildShowground(scene, animated);
     var rings = buildRings(scene, animated);
     return {
       rings: rings,

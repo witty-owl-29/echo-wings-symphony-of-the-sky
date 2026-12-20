@@ -8,7 +8,9 @@
   ['hud-objective', 'hud-timer', 'hud-passpips', 'hud-heading', 'hud-score', 'hud-combo',
    'hud-best', 'hud-alt', 'hud-vsi', 'hud-squad', 'hud-crowd', 'hud-speed', 'hud-throttle',
    'hud-rpm', 'hud-judges', 'hud-sync', 'hud-sync-num', 'hud-smoke', 'hud-smoke-num',
-   'hud-fuel', 'hud-gforce', 'hud-feedback', 'hud-prompt', 'hud-warning'].forEach(function (id) {
+   'hud-fuel', 'hud-gforce', 'hud-feedback', 'hud-prompt', 'hud-warning',
+   'hud-aoa', 'hud-wind', 'hud-ring', 'hud-engine', 'hud-flow', 'hud-damage',
+   'hud-micro', 'conductor'].forEach(function (id) {
     els[id] = document.getElementById(id);
   });
   var horizon = document.getElementById('horizon').getContext('2d');
@@ -101,6 +103,61 @@
     feedbackTimer = 2.1;
   };
 
+  /* Conductor cards: rebuilt only when their text changes, so hover and
+     taps stay stable while live prices tick underneath. */
+  var conductorHtml = '';
+  function renderConductor(cond) {
+    var box = els['conductor'];
+    if (!cond || cond.phase === 'cooldown') {
+      if (conductorHtml) { box.innerHTML = ''; conductorHtml = ''; }
+      return;
+    }
+    var html;
+    if (cond.phase === 'active' && cond.active) {
+      var a = cond.active;
+      html = '<div class="call-card call-active"><span class="call-key">♪</span>' +
+        '<span class="call-name">' + a.name + ' — ' + a.windowLeft.toFixed(0) + 's</span>' +
+        '<span class="call-need">' + a.need + ' · hold the condition</span>' +
+        '<span class="call-meta">REWARD +' + EW.formatScore(a.reward) + ' × combo</span>' +
+        '<div class="call-track"><div class="call-fill" style="width:' +
+        Math.round(a.progress * 100) + '%"></div></div></div>';
+    } else {
+      html = cond.offers.map(function (o, i) {
+        return '<button class="call-card" data-call="' + i + '">' +
+          '<span class="call-key">' + (i + 1) + '</span>' +
+          '<span class="call-name">' + o.name + '</span>' +
+          '<span class="call-need">' + o.need + '</span>' +
+          '<span class="call-meta">+' + EW.formatScore(o.reward) +
+          ' · FIT ' + o.fit + '% · RISK ×' + o.risk.toFixed(2) + '</span></button>';
+      }).join('');
+    }
+    /* Rebuild only when the hand itself changes; live prices update in
+       place so a card never detaches under the player's cursor. */
+    var signature = cond.phase + ':' + (cond.active ? cond.active.id :
+      cond.offers.map(function (o) { return o.id; }).join(','));
+    if (signature !== conductorHtml) {
+      conductorHtml = signature;
+      box.innerHTML = html;
+      box.querySelectorAll('[data-call]').forEach(function (btn) {
+        btn.onclick = function () {
+          if (EW.onConductorPick) EW.onConductorPick(+btn.getAttribute('data-call'));
+        };
+      });
+    } else if (cond.phase === 'offer') {
+      box.querySelectorAll('.call-meta').forEach(function (meta, i) {
+        var o = cond.offers[i];
+        if (o) meta.textContent = '+' + EW.formatScore(o.reward) +
+          ' · FIT ' + o.fit + '% · RISK ×' + o.risk.toFixed(2);
+      });
+    } else if (cond.phase === 'active' && cond.active) {
+      var fill = box.querySelector('.call-fill');
+      if (fill) fill.style.width = Math.round(cond.active.progress * 100) + '%';
+      var name = box.querySelector('.call-name');
+      if (name) name.textContent = cond.active.name + ' — ' +
+        cond.active.windowLeft.toFixed(0) + 's';
+    }
+  }
+
   EW.clearFeedback = function () {
     feedbackTimer = 0;
     els['hud-feedback'].style.opacity = 0;
@@ -141,6 +198,29 @@
     els['hud-fuel'].style.width = clamp(s.fuel, 0, 100) + '%';
     els['hud-fuel'].style.background = s.fuel < 22 ? '#c23a4a' : '#d9a84d';
     els['hud-gforce'].textContent = s.gForce.toFixed(1) + ' G';
+    var ins = view.instruments;
+    if (ins) {
+      els['hud-aoa'].textContent = Math.round(ins.aoaDeg) + '° · +' +
+        Math.round(ins.stallMarginKmh) + ' km/h';
+      els['hud-aoa'].style.color = ins.stallMarginKmh < 28 ? '#e86a5a' : '#ffffff';
+      els['hud-wind'].textContent = Math.round(ins.windKmh) + ' km/h · ' +
+        ('00' + Math.round(ins.windDirDeg)).slice(-3) + '°';
+      els['hud-ring'].textContent = ins.ringDist === null ? '—' :
+        Math.round(ins.ringDist) + ' m · ' +
+        ('00' + Math.round(ins.ringBearing)).slice(-3) + '°';
+      els['hud-engine'].textContent = Math.round(ins.engineTempC) + '°C · ' +
+        Math.round(ins.boostHeat * 100) + '%';
+      els['hud-engine'].style.color = ins.engineTempC > 138 ? '#e86a5a' : '#ffffff';
+      els['hud-flow'].textContent = ins.fuelFlowPctMin.toFixed(0) + '%/min · ' +
+        ins.enduranceMin.toFixed(1) + ' min';
+      els['hud-damage'].textContent = Math.round(ins.damage) + '%';
+      els['hud-damage'].style.color = ins.damage > 45 ? '#e86a5a' : '#ffffff';
+      els['hud-micro'].textContent = 'SLIP ' + ins.slip.toFixed(1) + ' m/s · ECHO GAP ' +
+        (ins.echoGap === null ? 'SOLO' : Math.round(ins.echoGap) + ' m') +
+        ' · SYNC TREND ' + (ins.syncTrend > 0.4 ? '▲ rising' :
+          ins.syncTrend < -0.4 ? '▼ falling' : '■ steady');
+    }
+    renderConductor(view.conductor);
     els['hud-prompt'].textContent = view.prompt || '';
     els['hud-warning'].textContent = view.warning || '';
     drawHorizon(s.pitchDeg, s.rollDeg);

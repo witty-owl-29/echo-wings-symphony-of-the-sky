@@ -26,6 +26,8 @@
           qx: state.quat.x, qy: state.quat.y, qz: state.quat.z, qw: state.quat.w,
           vx: state.vel.x, vy: state.vel.y, vz: state.vel.z,
           throttle: state.throttle, rpm: state.rpm,
+          fuel: state.fuel, smokeTank: state.smokeTank, g: state.gForce,
+          temp: state.engineTemp, damage: state.damage,
           ail: surfaces.aileron, ele: surfaces.elevator, rud: surfaces.rudder,
           smoke: smokeOn ? 1 : 0, colorIdx: colorIdx
         });
@@ -58,6 +60,12 @@
     var near = f < 0.5 ? a : b;
     out.throttle = EW.lerp(a.throttle, b.throttle, f);
     out.rpm = EW.lerp(a.rpm, b.rpm, f);
+    out.fuel = EW.lerp(a.fuel === undefined ? 100 : a.fuel, b.fuel === undefined ? 100 : b.fuel, f);
+    out.smokeTank = EW.lerp(a.smokeTank === undefined ? 80 : a.smokeTank,
+      b.smokeTank === undefined ? 80 : b.smokeTank, f);
+    out.g = EW.lerp(a.g === undefined ? 1 : a.g, b.g === undefined ? 1 : b.g, f);
+    out.temp = EW.lerp(a.temp === undefined ? 104 : a.temp, b.temp === undefined ? 104 : b.temp, f);
+    out.damage = EW.lerp(a.damage || 0, b.damage || 0, f);
     out.aileron = near.ail; out.elevator = near.ele; out.rudder = near.rud;
     out.smoke = !!near.smoke; out.colorIdx = near.colorIdx;
     out.finished = t >= samples[samples.length - 1].t;

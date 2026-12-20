@@ -18,7 +18,8 @@
       airspeed: start.speed, altitude: start.y, verticalSpeed: 0,
       headingDeg: start.headingDeg, pitchDeg: 0, rollDeg: 0,
       gForce: 1, angleOfAttack: 0, stalled: false, fuel: 100, damage: 0,
-      smokeTank: 100, boostHeat: 0, time: 0
+      smokeTank: 100, boostHeat: 0, time: 0,
+      wind: { x: 0, y: 0, z: 0 }, fuelFlow: 0.52, engineTemp: 104, slip: 0
     };
     /* Shift sideways into this pass's formation lane. */
     var right = new THREE.Vector3(1, 0, 0).applyQuaternion(state.quat);
@@ -48,7 +49,12 @@
     }
     var boosting = input.boost && state.boostHeat < 1 && state.fuel > 0;
     state.boostHeat = clamp(state.boostHeat + (boosting ? dt * 0.34 : -dt * 0.22), 0, 1);
-    state.fuel = clamp(state.fuel - dt * (0.16 + state.throttle * 0.5 + (boosting ? 0.7 : 0)), 0, 100);
+    state.fuelFlow = 0.16 + state.throttle * 0.5 + (boosting ? 0.7 : 0);
+    state.fuel = clamp(state.fuel - dt * state.fuelFlow, 0, 100);
+    /* Cylinder-head temperature chases throttle/boost, cools with airflow. */
+    var tempTarget = 58 + (state.fuel > 0 ? state.throttle : 0) * 62 + (boosting ? 26 : 0) -
+      clamp(state.airspeed - 55, 0, 45) * 0.22;
+    state.engineTemp += (tempTarget - state.engineTemp) * Math.min(1, dt * 0.55);
     var power = state.fuel > 0 ? state.throttle : 0;
     var targetRpm = 620 + power * 1980 + (boosting ? 320 : 0);
     state.rpm += (targetRpm - state.rpm) * Math.min(1, dt * 2.6);
@@ -99,6 +105,9 @@
     windVec.set(Math.sin(state.time * 0.13) * 2.2 + 1.6, Math.sin(state.time * 0.4) * 0.5,
                 Math.cos(state.time * 0.09) * 1.8);
     accel.addScaledVector(windVec, 0.12);
+    state.wind.x = windVec.x; state.wind.y = windVec.y; state.wind.z = windVec.z;
+    /* Slip/skid: lateral airflow the ball instrument reports, in m/s. */
+    state.slip = state.vel.dot(right);
     state.vel.addScaledVector(accel, dt);
 
     /* Aerodynamic grip: sideways / vertical slip is damped toward the nose,
@@ -143,11 +152,13 @@
     state.headingDeg = (Math.atan2(fwd.x, -fwd.z) * 180 / Math.PI + 360) % 360;
     state.pitchDeg = Math.asin(clamp(fwd.y, -1, 1)) * 180 / Math.PI;
     state.rollDeg = Math.atan2(-right.y, up.y) * 180 / Math.PI;
-    var dv = prevVel.sub(state.vel).length() / Math.max(dt, 0.001);
-    state.gForce += (clamp(dv / 9.81, 0, 9) - state.gForce) * Math.min(1, dt * 6);
+    /* Load factor from wing lift: ~1 G level, rising in a pull/loop,
+       easing toward 0 over the top — what a G meter actually reports. */
+    var loadG = lift / 9.81 * (up.y >= 0 ? 1 : -0.55);
+    state.gForce += (clamp(loadG, -2, 9) - state.gForce) * Math.min(1, dt * 6);
 
     /* Smoke tank: consumption while painting, slow regeneration. */
-    var capacity = 100 * (1 + mods.smoke * 0.25);
+    var capacity = Math.max(100 * (1 + mods.smoke * 0.25), state.smokeCapacity || 0);
     if (input.smoke && state.smokeTank > 0) state.smokeTank = clamp(state.smokeTank - dt * 13, 0, capacity);
     else state.smokeTank = clamp(state.smokeTank + dt * 4.2, 0, capacity);
     state.smokeCapacity = capacity;

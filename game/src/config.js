@@ -12,19 +12,21 @@
   };
 
   /* The five squadron passes: each pass adds one Echo in a new colour. */
+  /* Muted dusk-metallic paint + smoke: distinct at thumbnail size, but every
+     hue is greyed toward the sunset light — no neon, no cartoon saturation. */
   EW.PASSES = [
-    { name: 'CRIMSON', color: 0xa8162c, css: '#b82a3e', smoke: 0xa8162c, lane: -28, reg: 'EW-01' },
-    { name: 'AZURE',   color: 0x1a5296, css: '#2e6aa8', smoke: 0x1a5a9e, lane: -14, reg: 'EW-02' },
-    { name: 'GOLD',    color: 0xc9840a, css: '#cf9426', smoke: 0xd98a0d, lane: 0,   reg: 'EW-03' },
-    { name: 'EMERALD', color: 0x0d6e4f, css: '#1a8560', smoke: 0x0d7a4c, lane: 14,  reg: 'EW-04' },
-    { name: 'VIOLET',  color: 0x5f3f96, css: '#7a58a8', smoke: 0x62389e, lane: 28,  reg: 'EW-05' }
+    { name: 'CRIMSON', color: 0x8e2f38, css: '#9a4048', smoke: 0x9a4a50, lane: -28, reg: 'EW-01' },
+    { name: 'AZURE',   color: 0x33597e, css: '#46688c', smoke: 0x4a6d8c, lane: -14, reg: 'EW-02' },
+    { name: 'GOLD',    color: 0xa87c34, css: '#b28a44', smoke: 0xb08a4c, lane: 0,   reg: 'EW-03' },
+    { name: 'EMERALD', color: 0x2e5f4c, css: '#3d6f5a', smoke: 0x466f5c, lane: 14,  reg: 'EW-04' },
+    { name: 'VIOLET',  color: 0x55486e, css: '#665a7e', smoke: 0x685c7e, lane: 28,  reg: 'EW-05' }
   ];
 
   EW.SMOKE_COLORS = [
-    { name: 'Crimson', hex: 0xc23a4a }, { name: 'Dusk blue', hex: 0x3a7ab8 },
-    { name: 'Golden', hex: 0xd9a84d }, { name: 'Emerald', hex: 0x2e9a72 },
-    { name: 'Violet', hex: 0x8a6ab8 }, { name: 'Warm white', hex: 0xf2e6d4 },
-    { name: 'Sunset', hex: 0xd97a3a }, { name: 'Slate teal', hex: 0x5a8a94 }
+    { name: 'Crimson', hex: 0x9a4a50 }, { name: 'Dusk blue', hex: 0x4a6d8c },
+    { name: 'Golden', hex: 0xb08a4c }, { name: 'Emerald', hex: 0x466f5c },
+    { name: 'Violet', hex: 0x685c7e }, { name: 'Warm white', hex: 0xe8dcc8 },
+    { name: 'Sunset', hex: 0xb4703f }, { name: 'Slate teal', hex: 0x56707a }
   ];
 
   EW.UPGRADES = [
@@ -49,7 +51,7 @@
     return {
       stars: 260, best: 0, medals: 0,
       upgrades: { engine: 0, roll: 0, stability: 0, smoke: 0, boost: 0 },
-      paint: 0xa8162c, stripe: 0xf2e6d4, helmet: 0xd9a84d, reg: 'EW-07',
+      paint: 0x8e2f38, stripe: 0xe8dcc8, helmet: 0xa87c34, reg: 'EW-07',
       smokeColor: 0,
       settings: { quality: 'high', invertPitch: false, sensitivity: 1, assist: true, volume: 0.7, muted: false }
     };

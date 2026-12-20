@@ -190,6 +190,34 @@
   var recordings = [];            /* accepted Echo recordings, by pass */
   var recorder = EW.createRecorder();
   var judges = EW.createJudges();
+  var conductorView = null, conductorCtx = { sync: null, smokeOn: false, ringDist: null };
+  var syncHistory = [];
+  var conductor = EW.createConductor(function (kind, call, reward) {
+    if (kind === 'accepted') {
+      EW.showFeedback('♪ ' + call.def.name, call.def.need + ' — hold it!');
+      chime(660);
+    } else if (kind === 'completed') {
+      var gained = Math.round(reward * combo);
+      score += gained;
+      combo = Math.min(5, combo + 1); comboTimer = 9;
+      crowd = clamp(crowd + 11, 0, 100);
+      maneuverLog.push({ id: 'conductor-' + call.def.id, name: '♪ ' + call.def.name,
+        points: gained, pass: passIndex + 1 });
+      EW.showFeedback('♪ CALL COMPLETE', call.def.name + '  +' + EW.formatScore(gained));
+      chime(880);
+    } else if (kind === 'failed') {
+      crowd = clamp(crowd - 8, 0, 100);
+      combo = Math.max(1, combo - 1);
+      EW.showFeedback('♪ CALL MISSED', call.def.name + ' window closed');
+      chime(220);
+    }
+  });
+  EW.onConductorPick = function (index) {
+    if (screen === 'flying' && state && conductor.accept(index, state, conductorCtx)) {
+      conductorView = conductor.update(state, conductorCtx, 0);
+      EW.updateHud(hudView(), 0.016);
+    }
+  };
   var state = null;               /* player flight state */
   var score = 0, combo = 1, comboTimer = 0, crowd = 24, lastManeuverId = null, sameCount = 0;
   var cameraMode = 'chase';       /* chase | cockpit | overview | ground */
@@ -228,6 +256,7 @@
     if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].indexOf(k) >= 0) ev.preventDefault();
     initAudio();
     if (screen === 'flying') {
+      if (k === '1' || k === '2' || k === '3') EW.onConductorPick(+k - 1);
       if (k === 'c') cycleCamera();
       if (k === 'p' || k === 'escape') pauseGame();
       if (k === 'r') retryPass();
@@ -352,7 +381,7 @@
     passDuration = mode === 'championship' ? 40 : 28;
     recordings = [];
     score = 0; combo = 1; comboTimer = 0; crowd = 26; maneuverLog = [];
-    judges.reset();
+    judges.reset(); conductor.reset(); conductorView = null; syncHistory = [];
     hero.root.visible = false;
     menuEl.classList.add('hidden');
     hidePanel(); replayBar.classList.add('hidden');
@@ -629,7 +658,7 @@
   }
 
   /* ---------------- workshop & settings ---------------- */
-  var PAINTS = [0xa8162c, 0x1a5296, 0xc9840a, 0x0d6e4f, 0x5f3f96, 0xb85c2c, 0x40606e, 0xf2e6d4];
+  var PAINTS = [0x8e2f38, 0x33597e, 0xa87c34, 0x2e5f4c, 0x55486e, 0x9a5a34, 0x465e66, 0xe8dcc8];
   function swatches(current, attr) {
     return '<div class="swatch-row">' + PAINTS.map(function (c) {
       return '<button class="swatch' + (c === current ? ' sel' : '') + '" data-' + attr + '="' + c +
@@ -956,6 +985,20 @@
       ringCooldown = 1.2;
     }
 
+    /* Show Conductor: priced and judged from this same live state. */
+    var ringDelta = ring.pos.clone().sub(state.pos);
+    conductorCtx = {
+      sync: syncNow, smokeOn: smokeOn,
+      ringDist: ringDelta.length(),
+      ringBearing: (Math.atan2(ringDelta.x, -ringDelta.z) * 180 / Math.PI + 360) % 360,
+      echoGap: syncNow === null ? null : echoDistance
+    };
+    conductorView = conductor.update(state, conductorCtx, dt);
+    if (syncNow !== null) {
+      syncHistory.push(syncNow);
+      if (syncHistory.length > 90) syncHistory.shift();
+    }
+
     /* Maneuvers, judges, combo decay, crowd. */
     detector.update(state, dt, syncNow);
     var jerk = Math.abs(state.pitchRate - prevRates.pitch) + Math.abs(state.rollRate - prevRates.roll);
@@ -1000,6 +1043,13 @@
       score: score, combo: combo, best: save.best,
       squadPips: squadPips(), crowd: crowd,
       judges: j, sync: syncNow, echoDistance: echoDistance,
+      conductor: screen === 'flying' ? conductorView : null,
+      instruments: state ? EW.deriveInstruments(state, {
+        ringDist: conductorCtx.ringDist, ringBearing: conductorCtx.ringBearing,
+        echoGap: syncNow === null ? null : echoDistance,
+        syncTrend: syncHistory.length > 30 ?
+          (syncHistory[syncHistory.length - 1] - syncHistory[0]) / 10 : 0
+      }) : null,
       prompt: promptText, warning: stepFlying.__warning || ''
     };
   }
@@ -1126,7 +1176,11 @@
             pos: focus.pos, quat: focus.quat, vel: focus.vel,
             airspeed: focus.vel.length(), altitude: focus.pos.y,
             verticalSpeed: focus.vel.y, throttle: focus.throttle, rpm: focus.rpm,
-            fuel: 100, smokeTank: 80, smokeCapacity: 100, gForce: 1.4,
+            fuel: focus.fuel, smokeTank: focus.smokeTank, smokeCapacity: 540,
+            gForce: focus.g, engineTemp: focus.temp, damage: focus.damage,
+            angleOfAttack: 0, boostHeat: 0, slip: 0,
+            wind: state ? state.wind : { x: 0, y: 0, z: 0 },
+            fuelFlow: 0.16 + focus.throttle * 0.5,
             headingDeg: (Math.atan2(-focus.vel.x, focus.vel.z) * 180 / Math.PI + 360) % 360,
             pitchDeg: 0, rollDeg: 0
           };
@@ -1136,6 +1190,11 @@
           pseudo.rollDeg = Math.atan2(-axesF.right.y, axesF.up.y) * 180 / Math.PI;
           var view = hudView();
           view.state = pseudo;
+          view.conductor = null;
+          view.instruments = EW.deriveInstruments(pseudo, {
+            ringDist: null, ringBearing: null,
+            echoGap: view.echoDistance || null, syncTrend: 0
+          });
           view.objective = 'GRAND FINALE · ' + recordings.filter(Boolean).length + ' aircraft, your own recorded lines';
           view.timeRemaining = replay.duration - replay.t;
           view.freeFlight = false;
@@ -1176,7 +1235,11 @@
     /* Attitude PD controller: desired bank / pitch-attitude schedule with
        full-loop and barrel-roll segments. The law depends only on attitude
        and altitude, so offset lanes fly exactly parallel — a real squadron. */
-    var input = { roll: 0, pitch: 0.05, yaw: 0, throttleDelta: 0, throttleSet: 0.74,
+    /* Throttle discipline by segment: power for climbs, ease off in turns —
+       RPM, fuel flow and temperature all move with the schedule. */
+    var thr = t < 4 ? 0.8 : t < 8.6 ? 0.94 : t < 11.1 ? 0.72 :
+      t < 17 ? 0.68 : t < 21.6 ? 0.92 : t < 26 ? 0.7 : 0.78;
+    var input = { roll: 0, pitch: 0.05, yaw: 0, throttleDelta: 0, throttleSet: thr,
                   boost: false, smoke: true, levelAssist: false };
     var bank = state ? state.rollDeg : 0;
     var pitchAtt = state ? state.pitchDeg : 0;
@@ -1207,14 +1270,24 @@
     passIndex = index;
     screen = 'flying';
     state = EW.createFlightState(EW.START, EW.PASSES[index].lane);
-    state.smokeTank = 100; state.smokeCapacity = 100; state.fuel = 100;
-    state.unlimitedSmoke = true;
+    /* A full show tank: smoke drains at the real rate all pass and the
+       gauge falls honestly, without running dry mid-formation. */
+    state.smokeCapacity = 540; state.smokeTank = 540; state.fuel = 100;
     detector.reset();
     recorder.start();
     planes.forEach(function (plane, i) { plane.root.visible = i <= index; trails[i].clear(); });
     var dt = 1 / 60, steps = Math.round(seconds / dt);
     for (var i = 0; i < steps; i++) {
       var demoInput = autopilotInput(state.time, index);
+      /* The demo pilot plays the Conductor too: accept the best-fitting
+         call whenever a fresh hand is open, exactly as a player would. */
+      if (conductorView && conductorView.phase === 'offer' && state.time > 1.2) {
+        var bestIdx = 0;
+        conductorView.offers.forEach(function (o, oi) {
+          if (o.fit > conductorView.offers[bestIdx].fit) bestIdx = oi;
+        });
+        conductor.accept(bestIdx, state, conductorCtx);
+      }
       stepFlying(dt, demoInput);
       if (screen !== 'flying') break;      /* endPass fired */
     }
@@ -1224,7 +1297,7 @@
     mode = passes >= 5 ? 'championship' : 'quick';
     passCount = passes; passDuration = seconds;
     recordings = []; score = 0; combo = 1; crowd = 40; maneuverLog = [];
-    judges.reset();
+    judges.reset(); conductor.reset(); conductorView = null; syncHistory = [];
     hero.root.visible = false;
     menuEl.classList.add('hidden');
     hidePanel();
@@ -1239,7 +1312,8 @@
   }
 
   window.EWGame = {
-    version: 'echo-wings-1.0',
+    version: 'echo-wings-2.0',
+    acceptCall: function (i) { EW.onConductorPick(i); return this.snapshot(); },
     screen: function () { return screen; },
     snapshot: function () {
       return {
@@ -1249,6 +1323,9 @@
         echoDistance: Math.round(echoDistance), slotError: Math.round(slotError),
         recordings: recordings.map(function (r) { return r ? r.length : 0; }),
         maneuvers: maneuverLog.slice(),
+        conductor: conductorView,
+        conductorStats: conductor.stats(),
+        instruments: state ? EW.deriveInstruments(state, conductorCtx) : null,
         judges: judges.scores(passIndex > 0),
         stars: save.stars, upgrades: JSON.parse(JSON.stringify(save.upgrades)),
         quality: save.settings.quality,
@@ -1356,27 +1433,39 @@
     saveData: function () { return JSON.parse(JSON.stringify(save)); },
     /* Deterministic screenshot poses, all from real simulated flight. */
     shotCover: function () {
-      generateDemoShow(5, 40);
-      startFinale(false);
-      replay.director = false; replay.cam = 'chase'; replay.playing = false;
-      seekReplay(2.7);
-      var focus = echoSamples[2];
-      var axes = EW.flightAxes(focus.quat);
-      camPos.copy(focus.pos).addScaledVector(axes.fwd, -45)
-        .addScaledVector(axes.right, 13).add(new THREE.Vector3(0, 11, 0));
-      camLook.copy(focus.pos).addScaledVector(axes.fwd, 42).add(new THREE.Vector3(0, -9, 0));
+      /* Live fifth pass: four recorded Echoes + the player, Conductor hand
+         open — the decision system and full instrument stack in frame. */
+      generateDemoShow(4, 40);
+      mode = 'championship'; passCount = 5; passDuration = 40;
+      conductor.reset(); conductorView = null;
+      startPass(4);
+      this.simulate(2.7, 'autopilot');
+      var axes = EW.flightAxes(state.quat);
+      camPos.copy(state.pos).addScaledVector(axes.fwd, -36)
+        .addScaledVector(axes.right, -17).add(new THREE.Vector3(0, 8, 0));
+      camLook.copy(state.pos).addScaledVector(axes.fwd, 34).add(new THREE.Vector3(0, -6, 0));
       camera.position.copy(camPos); camera.lookAt(camLook);
       camera.fov = 64; camera.updateProjectionMatrix();
-      trails.forEach(function (t) { t.update(replay.t, camera); });
+      trails.forEach(function (t) { t.update(state.time, camera); });
       crowd = 88; score = Math.max(score, 12480); combo = 4;
+      EW.updateHud(hudView(), 0.016);
       return this.snapshot();
     },
     shotCockpit: function () {
       generateDemoShow(2, 40);
       mode = 'championship'; passCount = 5; passDuration = 40;
       recordings = recordings.slice(0, 1);
+      conductor.reset(); conductorView = null;
       startPass(1);
       this.simulate(2.7, 'autopilot');
+      if (conductorView && conductorView.phase === 'offer') {
+        var bestIdx = 0;
+        conductorView.offers.forEach(function (o, oi) {
+          if (o.fit > conductorView.offers[bestIdx].fit) bestIdx = oi;
+        });
+        conductor.accept(bestIdx, state, conductorCtx);
+        this.simulate(0.9, 'autopilot');
+      }
       /* Drop back a touch so the red Echo sits ahead-left in the canopy. */
       var axesC = EW.flightAxes(state.quat);
       state.pos.addScaledVector(axesC.fwd, -21).addScaledVector(axesC.right, 4);
@@ -1392,9 +1481,9 @@
       generateDemoShow(5, 40);
       startFinale(false);
       replay.director = false; replay.cam = 'overview'; replay.playing = false;
-      seekReplay(14.5);
+      seekReplay(6.2);
       var focus = echoSamples[2];
-      camPos.copy(focus.pos).add(new THREE.Vector3(46, 25, 82));
+      camPos.copy(focus.pos).add(new THREE.Vector3(27, 13, 46));
       camLook.copy(focus.pos).add(new THREE.Vector3(0, -4, 0));
       camera.position.copy(camPos); camera.lookAt(camLook);
       camera.fov = 62; camera.updateProjectionMatrix();
@@ -1405,7 +1494,7 @@
     shotWorkshop: function () {
       backToMenu();
       openWorkshop();
-      orbit.yaw = 0.65; orbit.pitch = 0.18; orbit.dist = 22;
+      orbit.yaw = 0.65; orbit.pitch = 0.14; orbit.dist = 15.5;
       animateWorkshop(0.5);
       return this.snapshot();
     },

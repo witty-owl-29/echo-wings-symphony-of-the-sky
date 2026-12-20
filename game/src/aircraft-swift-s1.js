@@ -72,6 +72,11 @@
       wing.position.set(side * 0.55, -0.42, -0.35);
       wing.castShadow = true;
       group.add(wing);
+      /* Root fairing blends wing into fuselage — no hard step at the join. */
+      var fairing = new THREE.Mesh(new THREE.SphereGeometry(0.95, 14, 10), paintMat(paint));
+      fairing.scale.set(1.35, 0.34, 1.15);
+      fairing.position.set(side * 0.78, -0.4, -0.32);
+      group.add(fairing);
       /* Stripe + roundel emblem on the upper surface. */
       var band = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 1.28), paintMat(stripe));
       band.position.set(side * 4.35, -0.28, -0.35); group.add(band);
@@ -90,7 +95,7 @@
       ailerons.push({ pivot: pivot, side: side });
       /* Nav light at the tip: red left, green right. */
       var nav = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8),
-        new THREE.MeshBasicMaterial({ color: side < 0 ? 0xff2233 : 0x22ff77 }));
+        new THREE.MeshBasicMaterial({ color: side < 0 ? 0xb04a4a : 0x4a7a5c }));
       nav.position.set(side * 5.3, -0.4, -0.35);
       group.add(nav);
       ailerons[ailerons.length - 1].nav = nav;
@@ -310,10 +315,45 @@
       glove.scale.set(0.9, 1.15, 0.9); glove.position.y = -0.66;
       elbow.add(glove);
       shoulder.add(elbow);
+      var shoulderBall = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), std(suitColor, 0.85));
+      shoulder.add(shoulderBall);
       pilot.add(shoulder);
       arms.push({ shoulder: shoulder, elbow: elbow, side: s });
     });
-    return { group: pilot, head: headGroup, torso: torso, eyes: eyes, arms: arms };
+    /* Legs to the rudder pedals: thigh, knee ball, shin, shaped boot with
+       toe + heel. Slightly asymmetric rest pose so the pilot reads alive,
+       not mannequin-stiff, even in a still frame. */
+    var legs = [];
+    [-1, 1].forEach(function (s) {
+      var hip = new THREE.Group();
+      hip.position.set(s * 0.3, -0.42, -0.12);
+      var thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.14, 0.78, 10), std(suitColor, 0.88));
+      thigh.position.y = -0.36;
+      hip.add(thigh);
+      var knee = new THREE.Group(); knee.position.y = -0.74;
+      knee.add(new THREE.Mesh(new THREE.SphereGeometry(0.155, 10, 8), std(suitColor, 0.88)));
+      var shin = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.105, 0.72, 10), std(suitColor, 0.88));
+      shin.position.y = -0.34;
+      knee.add(shin);
+      var boot = new THREE.Group(); boot.position.y = -0.72;
+      var bootBody = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 0.52), std(0x3a2c22, 0.8));
+      bootBody.position.set(0, -0.05, -0.12);
+      boot.add(bootBody);
+      var toe = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), std(0x3a2c22, 0.8));
+      toe.scale.set(0.9, 0.72, 1.25); toe.position.set(0, -0.07, -0.38);
+      boot.add(toe);
+      var heel = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.14, 0.14), std(0x2c211a, 0.85));
+      heel.position.set(0, -0.14, 0.1);
+      boot.add(heel);
+      knee.add(boot);
+      hip.add(knee);
+      hip.rotation.x = -1.18 + (s > 0 ? 0.1 : -0.04);
+      hip.rotation.z = s * 0.14;
+      knee.rotation.x = 1.02 + (s > 0 ? -0.12 : 0.06);
+      pilot.add(hip);
+      legs.push({ hip: hip, knee: knee, side: s });
+    });
+    return { group: pilot, head: headGroup, torso: torso, eyes: eyes, arms: arms, legs: legs };
   }
 
   function buildCockpit(paint, stripe) {
@@ -425,7 +465,7 @@
         wing.ailerons.forEach(function (a) {
           a.pivot.rotation.x = surfaces.aileron * 0.5 * a.side;
           var on = Math.sin(t * 4.4 + blinkPhase) > 0.25;
-          a.nav.material.color.setHex(on ? (a.side < 0 ? 0xff2233 : 0x22ff77) : 0x331111);
+          a.nav.material.color.setHex(on ? (a.side < 0 ? 0xc45a52 : 0x5c8a6c) : 0x3a2c2c);
         });
         tail.elevator.rotation.x = -surfaces.elevator * 0.45;
         tail.rudder.rotation.y = surfaces.rudder * 0.5;
@@ -450,10 +490,20 @@
         pilot.eyes.forEach(function (eye) { eye.scale.y = blink; });
         /* Arms follow the stick: shoulders swing, elbows bend. */
         pilot.arms.forEach(function (arm) {
-          arm.shoulder.rotation.x = -0.72 - surfaces.elevator * 0.3;
-          arm.shoulder.rotation.z = arm.side * (0.34 + surfaces.aileron * 0.16 * arm.side);
-          arm.elbow.rotation.x = -0.55 + surfaces.elevator * 0.22;
+          /* Asymmetric idle sway: arms never mirror-lock into stiffness. */
+          var sway = Math.sin(t * 1.35 + arm.side * 1.7) * 0.035;
+          arm.shoulder.rotation.x = -0.72 - surfaces.elevator * 0.3 + sway;
+          arm.shoulder.rotation.z = arm.side * (0.34 + surfaces.aileron * 0.16 * arm.side) + sway * 0.6;
+          arm.elbow.rotation.x = -0.55 + surfaces.elevator * 0.22 - sway;
         });
+        /* Feet work the rudder pedals: push with the rudder input. */
+        if (pilot.legs) pilot.legs.forEach(function (leg) {
+          var push = surfaces.rudder * leg.side;
+          leg.hip.rotation.x = -1.18 + (leg.side > 0 ? 0.1 : -0.04) - push * 0.13 +
+            Math.sin(t * 1.1 + leg.side) * 0.012;
+          leg.knee.rotation.x = 1.02 + (leg.side > 0 ? -0.12 : 0.06) + push * 0.16;
+        });
+        pilot.torso.rotation.y = Math.sin(t * 0.6) * 0.05 - surfaces.aileron * 0.08;
       }
     };
   };

@@ -22,6 +22,17 @@ slot for synchronization points, thread the course rings, paint coloured
 smoke, and finish with a grand-finale replay of the whole squadron flying
 your own trajectories together.
 
+## The decision system: SHOW CONDUCTOR
+
+Every few seconds the conductor deals three scored calls (Crescendo Climb,
+Whisper Pass, Mirror Slot, Ember Dive, Ribbon Weave, Still Air, Lantern Run,
+Throttle Discipline). Each card's reward, fit % and risk multiplier are priced
+live from fuel, smoke, altitude, speed, damage and formation sync, so the
+right pick changes with the flight. Press **1/2/3** (or tap a card) to accept:
+hold its condition inside the countdown to bank points × combo, lift the crowd
+and raise the combo — let the window lapse and crowd/combo fall. Progress,
+pricing and payout all read the same simulated state the instruments show.
+
 ## Features
 
 - Quaternion arcade-aerodynamic flight: loops, barrel rolls, inverted and
@@ -37,9 +48,13 @@ your own trajectories together.
   hangars, control tower, suspension bridge, balloons, boats, lighthouse
 - SWIFT S1 aerobatic aircraft with pivoted control surfaces, bubble canopy,
   animated pilot (blinking, head tracking the formation, hands on the stick)
-- Full instruments: airspeed, altimeter, VSI, artificial horizon, heading,
-  G-force, RPM, throttle, smoke, fuel, formation sync — plus a live 3D
-  cockpit gauge panel
+- Full instruments, all derived from the simulated state: airspeed,
+  altimeter, VSI, artificial horizon, heading, G-force, RPM, throttle, smoke,
+  fuel + fuel flow + endurance, angle of attack, stall margin, wind
+  speed/direction, engine temperature, boost heat, slip, damage, next-ring
+  distance/bearing, Echo gap + sync trend — plus a live 3D cockpit gauge panel
+- Showground density: striped display-line pylons, sweeping dusk searchlights,
+  crowd-line flags, stadium, runway, bridge, boats, balloons, lighthouse
 - Quick Show (3 aircraft), Championship (5 aircraft + medals), Free Flight,
   Workshop upgrades/customisation that change the flight model, settings
   (Low–Ultra), replay director with seek/speed/multi-camera, persistent save
@@ -48,7 +63,8 @@ your own trajectories together.
 ## Controls
 
 A/D roll · W/S pitch · Q/E rudder · SHIFT/CTRL throttle · SPACE smoke ·
-B boost · C camera · F level assist · P pause · R retry pass
+B boost · 1/2/3 accept a Conductor call · C camera · F level assist ·
+P pause · R retry pass
 
 ## Run
 
