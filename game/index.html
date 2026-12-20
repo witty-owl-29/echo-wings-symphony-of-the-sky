@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>ECHO WINGS — Symphony of the Sky</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%2308172d'/%3E%3Cpath d='M4 20 Q16 4 28 20' stroke='%23ff465c' stroke-width='3.4' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/hud.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="hud-topleft" class="panel">
+    <div id="hud-title">ECHO WINGS</div>
+    <div id="hud-objective">Pass 1 · Paint the sky</div>
+    <div id="hud-sub">Azure Bay International Airshow</div>
+  </div>
+  <div id="hud-topcenter" class="panel">
+    <div id="hud-timer">0:35</div>
+    <div id="hud-passpips"></div>
+    <div id="hud-heading">HDG 000°</div>
+  </div>
+  <div id="hud-topright" class="panel">
+    <div id="hud-score">0</div>
+    <div id="hud-combo">COMBO ×1</div>
+    <div id="hud-best">BEST 0</div>
+  </div>
+  <div id="hud-left" class="panel">
+    <div class="tape-label">ALT</div>
+    <div id="hud-alt" class="tape-value">0 m</div>
+    <div class="tape-label">V/S</div>
+    <div id="hud-vsi" class="tape-value small">0 m/s</div>
+    <div class="tape-label">SQUADRON</div>
+    <div id="hud-squad"></div>
+    <div class="tape-label">CROWD</div>
+    <div class="bar"><div id="hud-crowd" class="bar-fill crowd"></div></div>
+  </div>
+  <div id="hud-right" class="panel">
+    <div class="tape-label">SPEED</div>
+    <div id="hud-speed" class="tape-value">0</div>
+    <div class="tape-unit">km/h</div>
+    <div class="tape-label">THROTTLE</div>
+    <div class="bar vertical"><div id="hud-throttle" class="bar-fill throttle"></div></div>
+    <div id="hud-rpm" class="tape-value small">0 rpm</div>
+    <div class="tape-label">JUDGES</div>
+    <div id="hud-judges">TEC – · ART – · SYN –</div>
+  </div>
+  <div id="hud-bottomcenter" class="panel">
+    <canvas id="horizon" width="132" height="92"></canvas>
+    <div id="hud-bottom-bars">
+      <div class="bar-row"><span>SYNC</span><div class="bar wide"><div id="hud-sync" class="bar-fill sync"></div></div><b id="hud-sync-num">—</b></div>
+      <div class="bar-row"><span>SMOKE</span><div class="bar wide"><div id="hud-smoke" class="bar-fill smoke"></div></div><b id="hud-smoke-num">100%</b></div>
+      <div class="bar-row"><span>FUEL</span><div class="bar wide"><div id="hud-fuel" class="bar-fill fuel"></div></div><b id="hud-gforce">1.0 G</b></div>
+    </div>
+  </div>
+  <div id="hud-marker">＋</div>
+  <div id="hud-feedback"></div>
+  <div id="hud-prompt"></div>
+  <div id="hud-warning"></div>
+  <div id="touch-ui">
+    <div id="joystick"><div id="joystick-knob"></div></div>
+    <div id="touch-buttons">
+      <button id="btn-smoke" class="touch-btn smoke-btn">SMOKE</button>
+      <button id="btn-boost" class="touch-btn">BOOST</button>
+      <button id="btn-camera" class="touch-btn">CAM</button>
+      <button id="btn-assist" class="touch-btn">LEVEL</button>
+    </div>
+    <div id="touch-throttle"><div id="touch-throttle-fill"></div><span>THR</span></div>
+  </div>
+</div>
+
+<div id="menu">
+  <div id="menu-card">
+    <div id="menu-logo">ECHO<span>WINGS</span></div>
+    <div id="menu-subtitle">SYMPHONY OF THE SKY</div>
+    <div id="menu-tagline">FLY SOLO. BUILD YOUR SQUADRON. PAINT THE SKY.</div>
+    <div id="menu-how">Every pass you fly is recorded. Next pass, your own aircraft returns as an Echo — fly beside yourself and build a 5-plane aerobatic squadron.</div>
+    <div id="menu-buttons">
+      <button data-action="quick" class="menu-btn primary">▶ QUICK SHOW <small>3 aircraft · 28s passes</small></button>
+      <button data-action="championship" class="menu-btn">★ CHAMPIONSHIP <small>5 aircraft · 40s passes · medals</small></button>
+      <button data-action="free" class="menu-btn">✈ FREE FLIGHT <small>practice · endless smoke</small></button>
+      <button data-action="workshop" class="menu-btn">⚙ WORKSHOP <small>upgrades · paint · number</small></button>
+      <button data-action="settings" class="menu-btn">☰ SETTINGS <small>quality · controls · sound</small></button>
+      <button data-action="replay" class="menu-btn" id="menu-replay-btn">🎬 REPLAY THEATER <small>watch your last squadron</small></button>
+    </div>
+    <div id="menu-controls">A/D roll · W/S pitch · Q/E rudder · SHIFT throttle · SPACE smoke · B boost · C camera · F level · P pause · R retry</div>
+    <div id="menu-wallet"></div>
+  </div>
+</div>
+
+<div id="panel-screen" class="hidden"><div id="panel-card"></div></div>
+
+<div id="replay-bar" class="hidden panel">
+  <button id="rp-play">⏸</button>
+  <button id="rp-restart">↺</button>
+  <input id="rp-seek" type="range" min="0" max="1000" value="0">
+  <button id="rp-speed">1×</button>
+  <button id="rp-camera">CAM: CHASE</button>
+  <button id="rp-finish">RESULTS →</button>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="src/config.js"></script>
+<script src="src/world-azure-bay.js"></script>
+<script src="src/aircraft-swift-s1.js"></script>
+<script src="src/flight-physics.js"></script>
+<script src="src/smoke-trails.js"></script>
+<script src="src/echo-recorder.js"></script>
+<script src="src/maneuver-detector.js"></script>
+<script src="src/hud-instruments.js"></script>
+<script src="src/game-main.js"></script>
+</body>
+</html>
