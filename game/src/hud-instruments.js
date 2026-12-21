@@ -135,7 +135,7 @@
       g.stroke();
       if (major2) {
         var names = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' };
-        g.fillStyle = d === 0 ? '#e86a5a' : '#f7efe0';
+        g.fillStyle = d === 0 ? '#c65a4a' : '#f7efe0';
         g.font = '900 19px Arial';
         g.fillText(names[d], Math.cos(a2) * r * 0.48, Math.sin(a2) * r * 0.48);
       }
@@ -280,12 +280,12 @@
     var remain = Math.max(0, view.timeRemaining);
     els['hud-timer'].textContent = view.freeFlight ? 'FREE' :
       Math.floor(remain / 60) + ':' + ('0' + Math.floor(remain % 60)).slice(-2);
-    els['hud-timer'].style.color = remain < 6 && !view.freeFlight ? '#e86a5a' : '#ffffff';
+    els['hud-timer'].style.color = remain < 6 && !view.freeFlight ? '#c65a4a' : '#ffffff';
     els['hud-passpips'].innerHTML = view.passPips;
     els['hud-heading'].textContent = 'HDG ' + ('00' + Math.round(s.headingDeg)).slice(-3) + '°';
     els['hud-score'].textContent = EW.formatScore(view.score);
     els['hud-combo'].textContent = 'COMBO ×' + view.combo;
-    els['hud-combo'].style.color = view.combo >= 4 ? '#e86a5a' : '#ffc37a';
+    els['hud-combo'].style.color = view.combo >= 4 ? '#c65a4a' : '#ffc37a';
     els['hud-best'].textContent = 'BEST ' + EW.formatScore(view.best);
     els['hud-alt'].textContent = Math.round(s.altitude) + ' m';
     els['hud-vsi'].textContent = (s.verticalSpeed >= 0 ? '+' : '') + s.verticalSpeed.toFixed(1) + ' m/s';
@@ -314,7 +314,7 @@
     if (ins) {
       els['hud-aoa'].textContent = ins.aoaDeg.toFixed(1) + '° · +' +
         Math.round(ins.stallMarginKmh) + ' km/h';
-      els['hud-aoa'].style.color = ins.stallMarginKmh < 28 ? '#e86a5a' : '#ffffff';
+      els['hud-aoa'].style.color = ins.stallMarginKmh < 28 ? '#c65a4a' : '#ffffff';
       els['hud-wind'].textContent = Math.round(ins.windKmh) + ' km/h · ' +
         ('00' + Math.round(ins.windDirDeg)).slice(-3) + '°';
       els['hud-ring'].textContent = ins.ringDist === null ? '—' :
@@ -322,11 +322,11 @@
         ('00' + Math.round(ins.ringBearing)).slice(-3) + '°';
       els['hud-engine'].textContent = Math.round(ins.engineTempC) + '°C · ' +
         Math.round(ins.boostHeat * 100) + '%';
-      els['hud-engine'].style.color = ins.engineTempC > 138 ? '#e86a5a' : '#ffffff';
+      els['hud-engine'].style.color = ins.engineTempC > 138 ? '#c65a4a' : '#ffffff';
       els['hud-flow'].textContent = ins.fuelFlowPctMin.toFixed(0) + '%/min · ' +
         ins.enduranceMin.toFixed(1) + ' min';
       els['hud-damage'].textContent = Math.round(ins.damage) + '%';
-      els['hud-damage'].style.color = ins.damage > 45 ? '#e86a5a' : '#ffffff';
+      els['hud-damage'].style.color = ins.damage > 45 ? '#c65a4a' : '#ffffff';
       els['hud-micro'].textContent = 'SLIP ' + ins.slip.toFixed(1) + 'm/s · GAP ' +
         (ins.echoGap === null ? 'SOLO' : Math.round(ins.echoGap) + 'm') +
         ' · SYNC ' + (ins.syncTrend > 0.4 ? '▲ rising' :

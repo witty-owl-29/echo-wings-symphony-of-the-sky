@@ -124,15 +124,26 @@
         meadow = new THREE.Color(0x4c6034), forest = new THREE.Color(0x1f3824),
         rock = new THREE.Color(0x554a40), seabed = new THREE.Color(0x6e5c46),
         plaza = new THREE.Color(0x7d7264), col = new THREE.Color();
+    var dry = new THREE.Color(0x77683c), scrub = new THREE.Color(0x5c5c33);
     for (var i = 0; i < pos.count; i++) {
       var x = pos.getX(i), z = pos.getZ(i), h = EW.terrainHeight(x, z);
       pos.setY(i, h);
       var n = fbm(x * 0.02 + 31, z * 0.02 + 17);
+      var fine = fbm(x * 0.11 + 7, z * 0.11 + 3);
+      /* Slope from the height field itself: steep faces break into
+         grey-brown rock ribs, gentle ground stays olive scrub, so the
+         rounded mountains carry real ridge texture at dusk. */
+      var slope = Math.abs(EW.terrainHeight(x + 14, z) - h) +
+        Math.abs(EW.terrainHeight(x, z + 14) - h);
       if (h < 1.2) col.copy(seabed);
       else if (h < 5) col.copy(sand).lerp(grass, clamp((h - 2.5) / 3, 0, 1));
-      else if (h < 42) col.copy(meadow).lerp(grass, n);
-      else if (h < 95) col.copy(grass).lerp(forest, clamp((h - 42) / 53, 0, 1) * 0.8 + n * 0.2);
+      else if (h < 42) col.copy(meadow).lerp(grass, n).lerp(dry, clamp(fine - 0.42, 0, 0.55));
+      else if (h < 95) col.copy(grass).lerp(forest, clamp((h - 42) / 53, 0, 1) * 0.8 + n * 0.2)
+        .lerp(scrub, clamp(fine - 0.5, 0, 0.4));
       else col.copy(forest).lerp(rock, clamp((h - 95) / 80, 0, 1));
+      if (h > 18) col.lerp(rock, clamp((slope - 7) / 16, 0, 0.72));
+      var shade = 0.9 + fine * 0.2;
+      col.multiplyScalar(shade);
       var dApron = Math.sqrt(Math.pow(x / 300, 2) + Math.pow((z - 30) / 165, 2));
       if (dApron < 0.85 && h > 1) col.lerp(plaza, 0.55);
       colors.push(col.r, col.g, col.b);
@@ -206,10 +217,12 @@
         '  col = mix(col, skyRefl, clamp(fres * 0.85, 0.0, 0.72));',
         '  vec3 refl = reflect(-viewDir, n);',
         '  float spec = max(dot(refl, uSunDir), 0.0);',
-        '  float glitter = pow(spec, 180.0) * 1.7 + pow(spec, 36.0) * 0.72;',
-        '  float sparkle = 0.82 + 0.36 * vnoise(p * 0.55 + vec2(uTime * 0.9, -uTime * 0.7));',
+        '  float glitter = pow(spec, 150.0) * 2.3 + pow(spec, 30.0) * 0.95;',
+        '  float sparkle = 0.72 + 0.62 * vnoise(p * 0.55 + vec2(uTime * 0.9, -uTime * 0.7));',
+        '  float crest = smoothstep(0.78, 0.98, vnoise(p * 0.32 + vec2(uTime * 0.45, uTime * 0.3)));',
         '  col += vec3(1.0, 0.52, 0.16) * glitter * sparkle;',
-        '  float sheen = pow(spec, 7.0) * 0.34;',
+        '  col += vec3(0.85, 0.55, 0.34) * crest * 0.10 * offshore;',
+        '  float sheen = pow(spec, 7.0) * 0.42;',
         '  col += vec3(0.95, 0.45, 0.14) * sheen * (0.6 + 0.4 * hC);',
         '  float foamBand = exp(-abs(vWorld.z - shore - 6.0 - sin(uTime * 0.55) * 5.0) * 0.16);',
         '  float foamTex = 0.45 + 0.55 * vnoise(vec2(vWorld.x * 0.35, vWorld.z * 0.8 - uTime * 0.7));',
@@ -234,29 +247,52 @@
     /* Facade texture: window grid with shutters, balcony shadows and a
        few windows already lit for the evening, multiplied by each
        building's plaster tint so no two blocks read as plain boxes. */
-    var facade = textTexture(function (ctx, w, h) {
-      ctx.fillStyle = '#e8dcc8'; ctx.fillRect(0, 0, w, h);
-      var frand = EW.seededRandom(31);
-      for (var fy = 0; fy < 8; fy++) {
-        ctx.fillStyle = 'rgba(90,64,44,.35)';
-        ctx.fillRect(0, fy * 32 + 28, w, 3);
-        for (var fx = 0; fx < 6; fx++) {
-          var wx = fx * 42 + 10, wy = fy * 32 + 7;
-          var lit = frand() < 0.22;
-          ctx.fillStyle = lit ? '#ffb35c' : '#2c3542';
-          ctx.fillRect(wx, wy, 20, 17);
-          ctx.fillStyle = 'rgba(255,240,220,.55)';
-          ctx.fillRect(wx, wy, 20, 3);
-          ctx.fillStyle = 'rgba(70,50,36,.8)';
-          ctx.fillRect(wx - 5, wy, 4, 17); ctx.fillRect(wx + 21, wy, 4, 17);
-          ctx.fillRect(wx - 3, wy + 18, 26, 3);
+    /* Three facade families — shuttered plaster, balconied apartments,
+       narrow old-town fronts — so neighbouring blocks never repeat the
+       same window grid at the same scale. */
+    function facadeTexture(seed, base, cols, rows, litRatio, shutter) {
+      var tex = textTexture(function (ctx, w, h) {
+        ctx.fillStyle = base; ctx.fillRect(0, 0, w, h);
+        var frand = EW.seededRandom(seed);
+        var cw = w / cols, ch = h / rows;
+        for (var fy = 0; fy < rows; fy++) {
+          ctx.fillStyle = 'rgba(90,64,44,.35)';
+          ctx.fillRect(0, (fy + 1) * ch - 3, w, 3);
+          for (var fx = 0; fx < cols; fx++) {
+            var ww = cw * 0.44, wh = ch * 0.52;
+            var wx = fx * cw + (cw - ww) / 2, wy = fy * ch + ch * 0.2;
+            var lit = frand() < litRatio;
+            ctx.fillStyle = lit ? (frand() < 0.5 ? '#ffb35c' : '#ffd9a0') : '#2c3542';
+            ctx.fillRect(wx, wy, ww, wh);
+            ctx.fillStyle = 'rgba(255,240,220,.5)';
+            ctx.fillRect(wx, wy, ww, 3);
+            ctx.fillStyle = shutter;
+            ctx.fillRect(wx - ww * 0.28, wy, ww * 0.2, wh);
+            ctx.fillRect(wx + ww * 1.08, wy, ww * 0.2, wh);
+            ctx.fillStyle = 'rgba(70,50,36,.85)';
+            ctx.fillRect(wx - 3, wy + wh + 2, ww + 6, 3);
+            if (frand() < 0.3) {
+              ctx.fillStyle = 'rgba(120,64,44,.75)';
+              ctx.fillRect(wx - 2, wy - 5, ww + 4, 4);
+            }
+          }
         }
-      }
-    }, 256, 256);
-    facade.texture.wrapS = facade.texture.wrapT = THREE.RepeatWrapping;
-    var bodyMat = new THREE.MeshStandardMaterial({
-      map: facade.texture, roughness: 0.85, metalness: 0 });
-    var bodies = new THREE.InstancedMesh(bodyGeo, bodyMat, count);
+        ctx.fillStyle = 'rgba(60,44,32,.28)';
+        ctx.fillRect(0, h - 14, w, 14);
+      }, 256, 256);
+      tex.texture.wrapS = tex.texture.wrapT = THREE.RepeatWrapping;
+      return tex.texture;
+    }
+    var facadeMaps = [
+      facadeTexture(31, '#e8dcc8', 6, 8, 0.26, 'rgba(70,50,36,.8)'),
+      facadeTexture(97, '#ded2bc', 5, 10, 0.36, 'rgba(52,66,58,.85)'),
+      facadeTexture(53, '#e2d4c2', 7, 6, 0.18, 'rgba(96,52,40,.85)')
+    ];
+    var bodiesList = facadeMaps.map(function (map) {
+      return new THREE.InstancedMesh(bodyGeo, new THREE.MeshStandardMaterial({
+        map: map, roughness: 0.85, metalness: 0 }), count);
+    });
+    var bodiesUsed = [0, 0, 0];
     /* Rooftop plant: water tanks, lift houses and AC boxes on the taller
        blocks, so rooflines break up against the sunset. */
     var roofUnits = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
@@ -266,8 +302,10 @@
     var roofs = new THREE.InstancedMesh(roofGeo, new THREE.MeshStandardMaterial({ roughness: 0.9 }), count);
     /* Warm concrete, sandstone and weathered plaster under terracotta and
        slate roofs — a coastal town at dusk, not pastel toy blocks. */
-    var palette = [0xa88f6e, 0x9a7c5c, 0xb59a78, 0x8f7460, 0xa58a6a, 0x97805f, 0xad9373];
-    var roofPalette = [0x6e3426, 0x5e2e22, 0x3e4248, 0x7a3c28, 0x4c3428];
+    var palette = [0xa88f6e, 0x9a7c5c, 0xb59a78, 0x8f7460, 0xa58a6a, 0x97805f,
+      0xad9373, 0xc2b096, 0x9c6a52, 0x7d7a6e, 0xb08a5e, 0x8a7a68];
+    var roofPalette = [0x6e3426, 0x5e2e22, 0x3e4248, 0x7a3c28, 0x4c3428,
+      0x5a4a3a, 0x704838];
     var windowPts = [];
     var m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(),
         v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
@@ -280,11 +318,21 @@
       var w = 16 + rand() * 26, d = 16 + rand() * 26;
       var tall = rand() < 0.16 ? 46 + rand() * 58 : 13 + rand() * 30;
       e.set(0, (rand() - 0.5) * 0.5, 0); q.setFromEuler(e);
+      var variant = (rand() * 3) | 0;
       v.set(x, h + tall / 2 - 1, z); sc.set(w, tall, d);
-      m.compose(v, q, sc); bodies.setMatrixAt(placed, m);
-      bodies.setColorAt(placed, col.setHex(palette[(rand() * palette.length) | 0]));
-      v.set(x, h + tall + 2.5, z); sc.set(w, 7 + rand() * 5, d);
-      m.compose(v, q, sc); roofs.setMatrixAt(placed, m);
+      m.compose(v, q, sc);
+      bodiesList[variant].setMatrixAt(bodiesUsed[variant], m);
+      bodiesList[variant].setColorAt(bodiesUsed[variant],
+        col.setHex(palette[(rand() * palette.length) | 0]));
+      bodiesUsed[variant]++;
+      /* Pyramid roof turned 45 degrees so its eaves sit square on the
+         walls with a slight overhang, height varied per block. */
+      var roofH = 5 + rand() * 6;
+      var qRoof = q.clone().multiply(
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 4, 0)));
+      v.set(x, h + tall + roofH / 2 - 1.6, z);
+      sc.set(w * 0.76, roofH * 2, d * 0.76);
+      m.compose(v, qRoof, sc); roofs.setMatrixAt(placed, m);
       roofs.setColorAt(placed, col.setHex(roofPalette[(rand() * roofPalette.length) | 0]));
       if (tall > 30 && roofUnitCount < count) {
         v.set(x + (rand() - 0.5) * w * 0.4, h + tall + 6.5, z + (rand() - 0.5) * d * 0.4);
@@ -307,10 +355,14 @@
       }
       placed++;
     }
-    bodies.count = roofs.count = placed;
+    roofs.count = placed;
     roofUnits.count = roofUnitCount;
-    bodies.castShadow = bodies.receiveShadow = true;
-    scene.add(bodies); scene.add(roofs); scene.add(roofUnits);
+    bodiesList.forEach(function (b, bi) {
+      b.count = bodiesUsed[bi];
+      b.castShadow = b.receiveShadow = true;
+      scene.add(b);
+    });
+    scene.add(roofs); scene.add(roofUnits);
     /* Shore road following the coast curve, with a lit centre line, plus
        cross streets climbing into the town grid. */
     var roadMat = standard(0x35302c, 0.95);
@@ -337,23 +389,49 @@
       street.receiveShadow = true;
       scene.add(street);
     });
+    /* Round soft sprite so lit windows and lamps glow instead of
+       reading as square pixels. */
+    var glowTex = textTexture(function (ctx, w, h) {
+      var grad = ctx.createRadialGradient(w / 2, h / 2, 1, w / 2, h / 2, w / 2);
+      grad.addColorStop(0, 'rgba(255,240,214,1)');
+      grad.addColorStop(0.35, 'rgba(255,205,140,.85)');
+      grad.addColorStop(1, 'rgba(255,180,100,0)');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+    }, 64, 64).texture;
     var winGeo = new THREE.BufferGeometry();
     winGeo.setAttribute('position', new THREE.Float32BufferAttribute(windowPts, 3));
     var windows = new THREE.Points(winGeo, new THREE.PointsMaterial({
-      color: 0xffc37a, size: 3.9, sizeAttenuation: true,
+      color: 0xffc37a, size: 3.1, sizeAttenuation: true, map: glowTex,
       transparent: true, opacity: 0.95, depthWrite: false }));
     scene.add(windows);
-    /* Promenade lamps waking up along the shore road. */
-    var lampPts = [];
+    /* Promenade + cross-street lamps waking up for the evening show,
+       each on a real pole along the shore road. */
+    var lampPts = [], polePts = [];
     for (var lx = -720; lx <= 720; lx += 48) {
       var lz = 150 + Math.sin(lx * 0.004) * 55 + Math.sin(lx * 0.011 + 2) * 22 - 26;
-      lampPts.push(lx, EW.terrainHeight(lx, lz) + 7, lz);
+      var ly = EW.terrainHeight(lx, lz);
+      lampPts.push(lx, ly + 7.4, lz);
+      polePts.push([lx, ly, lz]);
     }
+    [-520, -360, 360, 520, 660].forEach(function (sx) {
+      for (var sz = -150; sz <= 110; sz += 44) {
+        lampPts.push(sx + 8, EW.terrainHeight(sx + 8, sz) + 7.4, sz);
+      }
+    });
     var lampGeo = new THREE.BufferGeometry();
     lampGeo.setAttribute('position', new THREE.Float32BufferAttribute(lampPts, 3));
     scene.add(new THREE.Points(lampGeo, new THREE.PointsMaterial({
-      color: 0xffb35c, size: 3.4, sizeAttenuation: true,
-      transparent: true, opacity: 0.9, depthWrite: false })));
+      color: 0xffb35c, size: 4.6, sizeAttenuation: true, map: glowTex,
+      transparent: true, opacity: 0.92, depthWrite: false })));
+    var poles = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.16, 0.22, 7.4, 6), standard(0x33302c, 0.8),
+      polePts.length);
+    polePts.forEach(function (pp, pi) {
+      m.compose(v.set(pp[0], pp[1] + 3.7, pp[2]),
+        q.identity(), sc.set(1, 1, 1));
+      poles.setMatrixAt(pi, m);
+    });
+    scene.add(poles);
     /* Lighthouse on the headland. */
     var lh = new THREE.Group();
     for (var i = 0; i < 5; i++) {
@@ -374,8 +452,15 @@
   function buildTrees(scene) {
     var rand = EW.seededRandom(4242), count = 520;
     var trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.7, 3.4, 6), standard(0x5d4230, 0.95), count);
-    var crown = new THREE.InstancedMesh(new THREE.SphereGeometry(3.1, 8, 7),
-      new THREE.MeshStandardMaterial({ roughness: 0.95 }), count);
+    /* Faceted crowns in two overlapping layers plus dark pines mixed in,
+       so the hills read as woodland, not rows of lollipops. */
+    var crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(3.1, 1),
+      new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), count);
+    var crownTop = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.1, 1),
+      new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), count);
+    var pine = new THREE.InstancedMesh(new THREE.ConeGeometry(2.2, 7.5, 8),
+      new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), count);
+    var pineUsed = 0;
     var m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(),
         sc = new THREE.Vector3(), col = new THREE.Color();
     var greens = [0x2f4a2c, 0x3a5a32, 0x223d26, 0x465e34, 0x2c4830];
@@ -386,16 +471,38 @@
       if (h < 4 || h > 105) continue;
       if (Math.abs(x) < 320 && z > -140 && z < 170) continue;
       var s = 0.8 + rand() * 1.5;
-      v.set(x, h + 1.6 * s, z); sc.set(s, s, s); m.compose(v, q, sc);
+      var yaw = new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(0, rand() * Math.PI * 2, 0));
+      v.set(x, h + 1.6 * s, z); sc.set(s, s, s); m.compose(v, yaw, sc);
       trunk.setMatrixAt(placed, m);
-      v.set(x, h + (3.4 + 2.2) * s, z); sc.set(s, s * (0.85 + rand() * 0.4), s); m.compose(v, q, sc);
-      crown.setMatrixAt(placed, m);
-      crown.setColorAt(placed, col.setHex(greens[(rand() * greens.length) | 0]));
+      var green = greens[(rand() * greens.length) | 0];
+      if (rand() < 0.38) {
+        /* Pine: one tall dark cone, crown instances parked underground. */
+        v.set(x, h + 5.6 * s, z); sc.set(s, s, s); m.compose(v, yaw, sc);
+        pine.setMatrixAt(pineUsed, m);
+        pine.setColorAt(pineUsed, col.setHex(0x223d26).offsetHSL(0, 0, rand() * 0.05));
+        pineUsed++;
+        v.set(x, -60, z); sc.set(0.01, 0.01, 0.01); m.compose(v, yaw, sc);
+        crown.setMatrixAt(placed, m);
+        crownTop.setMatrixAt(placed, m);
+      } else {
+        v.set(x, h + 5.4 * s, z);
+        sc.set(s * (1 + rand() * 0.35), s * (0.8 + rand() * 0.45), s * (1 + rand() * 0.3));
+        m.compose(v, yaw, sc);
+        crown.setMatrixAt(placed, m);
+        crown.setColorAt(placed, col.setHex(green));
+        v.set(x + (rand() - 0.5) * 2.2 * s, h + 7.3 * s, z + (rand() - 0.5) * 2.2 * s);
+        sc.set(s, s * 0.85, s); m.compose(v, yaw, sc);
+        crownTop.setMatrixAt(placed, m);
+        crownTop.setColorAt(placed,
+          col.setHex(green).offsetHSL(0.01, 0, 0.045));
+      }
       placed++;
     }
-    trunk.count = crown.count = placed;
-    crown.castShadow = true;
-    scene.add(trunk); scene.add(crown);
+    trunk.count = crown.count = crownTop.count = placed;
+    pine.count = pineUsed;
+    crown.castShadow = crownTop.castShadow = pine.castShadow = true;
+    scene.add(trunk); scene.add(crown); scene.add(crownTop); scene.add(pine);
   }
 
   function textTexture(draw, w, h) {

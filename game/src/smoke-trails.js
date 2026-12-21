@@ -52,6 +52,48 @@
     mesh.frustumCulled = false;
     mesh.renderOrder = 5;
     scene.add(mesh);
+    /* Billowing puffs layered over the ribbon core: soft round sprites
+       that swell, drift apart and dissolve, so the trail reads as real
+       display smoke instead of a straight plastic strip. Deterministic
+       jitter comes from each puff's birth time, never Math.random. */
+    var puffPos = new Float32Array(MAX_POINTS * 3);
+    var puffCol = new Float32Array(MAX_POINTS * 3);
+    var puffSize = new Float32Array(MAX_POINTS);
+    var puffAlpha = new Float32Array(MAX_POINTS);
+    var puffGeo = new THREE.BufferGeometry();
+    puffGeo.setAttribute('position', new THREE.BufferAttribute(puffPos, 3));
+    puffGeo.setAttribute('color', new THREE.BufferAttribute(puffCol, 3));
+    puffGeo.setAttribute('aSize', new THREE.BufferAttribute(puffSize, 1));
+    puffGeo.setAttribute('aAlpha', new THREE.BufferAttribute(puffAlpha, 1));
+    var puffMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, fog: false, vertexColors: true,
+      vertexShader: [
+        'attribute float aSize; attribute float aAlpha;',
+        'varying vec3 vColor; varying float vAlpha;',
+        'void main() {',
+        '  vColor = color; vAlpha = aAlpha;',
+        '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+        '  gl_PointSize = aSize * 430.0 / max(1.0, -mv.z);',
+        '  gl_Position = projectionMatrix * mv;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'varying vec3 vColor; varying float vAlpha;',
+        'void main() {',
+        '  vec2 q = gl_PointCoord - 0.5;',
+        '  float d = length(q) * 2.0;',
+        '  float body = 1.0 - smoothstep(0.15, 1.0, d);',
+        '  float grain = 0.82 + 0.18 * sin(q.x * 21.0 + q.y * 17.0);',
+        '  gl_FragColor = vec4(vColor, vAlpha * body * body * grain);',
+        '  #include <tonemapping_fragment>',
+        '  #include <encodings_fragment>',
+        '}'
+      ].join('\n')
+    });
+    var puffs = new THREE.Points(puffGeo, puffMat);
+    puffs.frustumCulled = false;
+    puffs.renderOrder = 6;
+    scene.add(puffs);
     var baseColor = new THREE.Color(colorHex).convertSRGBToLinear();
     /* Old smoke dissolves into warm dusk haze, not daytime sky blue. */
     var skyFade = new THREE.Color(0xa87a72).convertSRGBToLinear();
@@ -60,7 +102,10 @@
 
     return {
       setColor: function (hex) { baseColor.setHex(hex).convertSRGBToLinear(); },
-      clear: function () { points.length = 0; lastEmit = null; geo.setDrawRange(0, 0); },
+      clear: function () {
+        points.length = 0; lastEmit = null;
+        geo.setDrawRange(0, 0); puffGeo.setDrawRange(0, 0);
+      },
       /* Emit if the aircraft has travelled far enough since the last puff. */
       emit: function (pos, now, force) {
         if (!force && lastEmit && lastEmit.distanceToSquared(pos) < 3.1) return;
@@ -84,11 +129,11 @@
         while (points.length > MAX_POINTS) points.shift();
       },
       pointCount: function () { return points.length; },
-      setVisible: function (v) { mesh.visible = v; },
+      setVisible: function (v) { mesh.visible = v; puffs.visible = v; },
       update: function (now, camera) {
         while (points.length && now - points[0].birth > LIFE) points.shift();
         var n = points.length;
-        if (n < 2) { geo.setDrawRange(0, 0); return; }
+        if (n < 2) { geo.setDrawRange(0, 0); puffGeo.setDrawRange(0, 0); return; }
         for (var i = 0; i < n; i++) {
           var p = points[i];
           var prev = points[Math.max(0, i - 1)].pos, next = points[Math.min(n - 1, i + 1)].pos;
@@ -97,11 +142,21 @@
           side.crossVectors(dir, camDir);
           if (side.lengthSq() < 0.001) side.set(0, 1, 0); else side.normalize();
           var age = now - p.birth;
-          /* Thick ribbon from birth: a bold core that billows with age so
-             the five coloured lines read across the whole frame. */
-          var width = Math.min(1.2 + age * 0.58, 6.2);
+          /* Slim ribbon core only; the puffs carry the volume, so the
+             five colours stay readable without hard straight edges. */
+          var width = Math.min(0.85 + age * 0.42, 4.6);
           var drift = age * age * 0.06;
           var cx = p.pos.x + drift * 0.7, cy = p.pos.y + age * 0.55, cz = p.pos.z + drift * 0.35;
+          /* Puff centre wanders off the ribbon line as it ages: seeded
+             by birth time so replays and screenshots stay deterministic. */
+          var seedA = Math.sin(p.birth * 127.1) * 43758.5453;
+          var seedB = Math.sin(p.birth * 311.7) * 12543.1234;
+          var jx = (seedA - Math.floor(seedA) - 0.5) * Math.min(age * 0.85, 5.2);
+          var jy = (seedB - Math.floor(seedB) - 0.5) * Math.min(age * 0.62, 3.8);
+          var po = i * 3;
+          puffPos[po] = cx + jx; puffPos[po + 1] = cy + jy; puffPos[po + 2] = cz + jx * 0.4;
+          puffSize[i] = 3.1 + age * 1.9;
+          puffAlpha[i] = Math.min(age / 0.35, 1) * Math.pow(1 - age / LIFE, 0.62) * 0.78;
           var o = i * 6;
           positions[o] = cx - side.x * width; positions[o + 1] = cy - side.y * width; positions[o + 2] = cz - side.z * width;
           positions[o + 3] = cx + side.x * width; positions[o + 4] = cy + side.y * width; positions[o + 5] = cz + side.z * width;
@@ -110,14 +165,20 @@
           /* Bright core colour early, soft atmospheric fade late. */
           colors[o] = tmpC.r; colors[o + 1] = tmpC.g; colors[o + 2] = tmpC.b;
           colors[o + 3] = tmpC.r; colors[o + 4] = tmpC.g; colors[o + 5] = tmpC.b;
+          puffCol[po] = tmpC.r; puffCol[po + 1] = tmpC.g; puffCol[po + 2] = tmpC.b;
           /* Alpha: quick bloom at the nozzle, long dissolve behind. */
-          var alpha = Math.min(age / 0.3, 1) * Math.pow(1 - age / LIFE, 0.55);
+          var alpha = Math.min(age / 0.3, 1) * Math.pow(1 - age / LIFE, 0.55) * 0.88;
           alphas[i * 2] = alpha; alphas[i * 2 + 1] = alpha;
         }
         geo.attributes.position.needsUpdate = true;
         geo.attributes.color.needsUpdate = true;
         geo.attributes.aAlpha.needsUpdate = true;
         geo.setDrawRange(0, (n - 1) * 6);
+        puffGeo.attributes.position.needsUpdate = true;
+        puffGeo.attributes.color.needsUpdate = true;
+        puffGeo.attributes.aSize.needsUpdate = true;
+        puffGeo.attributes.aAlpha.needsUpdate = true;
+        puffGeo.setDrawRange(0, n);
       }
     };
   };

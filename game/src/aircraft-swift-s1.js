@@ -10,7 +10,7 @@
      and moderate metalness, so the setting sun streaks along the fuselage
      while the colour itself stays deep and readable. */
   function paintMat(color) {
-    return new THREE.MeshStandardMaterial({ color: color, roughness: 0.30, metalness: 0.38 });
+    return new THREE.MeshStandardMaterial({ color: color, roughness: 0.23, metalness: 0.32 });
   }
 
   /* Fuselage from a lathe profile, squashed to an elliptical section. Nose -z. */
@@ -38,6 +38,23 @@
     var spine = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8), paintMat(paint));
     spine.scale.set(0.42, 0.55, 3.4); spine.position.set(0, 0.72, 1.55);
     group.add(spine);
+    /* Longitudinal panel seams + a dark exhaust stain trailing from each
+       stack, so the flanks read as riveted metal, not moulded plastic. */
+    [-1, 1].forEach(function (s) {
+      [0.52, -0.18].forEach(function (ly) {
+        var seam = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.035, 4.6),
+          std(0x1c161c, 0.75));
+        seam.position.set(s * 0.86, ly, 0.15);
+        seam.rotation.x = 0.03;
+        group.add(seam);
+      });
+      var stain = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 1.7),
+        new THREE.MeshBasicMaterial({ color: 0x241c18, transparent: true, opacity: 0.34, depthWrite: false }));
+      stain.position.set(s * 0.84, -0.62, -1.05);
+      stain.rotation.y = s * Math.PI / 2;
+      stain.rotation.z = 0.12;
+      group.add(stain);
+    });
     /* Cowling band + air intakes + exhausts. */
     var cowl = new THREE.Mesh(new THREE.TorusGeometry(0.94, 0.15, 10, 28), paintMat(stripe));
     cowl.position.z = -2.3; cowl.scale.set(0.86, 1.0, 1); group.add(cowl);
@@ -95,6 +112,17 @@
       fairing.scale.set(1.35, 0.34, 1.15);
       fairing.position.set(side * 0.78, -0.4, -0.32);
       group.add(fairing);
+      /* Chordwise panel lines across the upper wing skin. */
+      [1.5, 2.6, 3.7].forEach(function (lx) {
+        var wline = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.03, 1.5 - lx * 0.11),
+          std(0x1c161c, 0.75));
+        wline.position.set(side * lx, -0.27, -0.35);
+        group.add(wline);
+      });
+      var sparLine = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.03, 0.04),
+        std(0x1c161c, 0.75));
+      sparLine.position.set(side * 2.75, -0.27, -0.95);
+      group.add(sparLine);
       /* Stripe + roundel emblem on the upper surface. */
       var band = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 1.28), paintMat(stripe));
       band.position.set(side * 4.35, -0.28, -0.35); group.add(band);
@@ -160,7 +188,6 @@
         new THREE.MeshBasicMaterial({ map: regTex.texture, transparent: true }));
       plate.position.set(side * 0.16, 1.35, 3.18);
       plate.rotation.y = side * Math.PI / 2;
-      if (side < 0) plate.scale.x = -1;
       group.add(plate);
     });
     var rudPivot = new THREE.Group();
@@ -210,11 +237,21 @@
       blades.add(blade); blades.add(holder);
     }
     group.add(blades);
-    var disc = new THREE.Mesh(new THREE.CircleGeometry(2.18, 32),
-      new THREE.MeshBasicMaterial({ color: 0xdfe9f0, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false }));
+    var disc = new THREE.Mesh(new THREE.CircleGeometry(2.18, 40),
+      new THREE.MeshBasicMaterial({ color: 0xe8ddca, transparent: true, opacity: 0.15, side: THREE.DoubleSide, depthWrite: false }));
     disc.position.z = -0.06;
     group.add(disc);
-    return { group: group, blades: blades, disc: disc };
+    /* Darker inner blur + a pale tip arc: the classic look of a prop at
+       full RPM, and all the cockpit camera should ever see of it. */
+    var innerDisc = new THREE.Mesh(new THREE.CircleGeometry(1.35, 32),
+      new THREE.MeshBasicMaterial({ color: 0x3a3630, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
+    innerDisc.position.z = -0.05;
+    group.add(innerDisc);
+    var tipArc = new THREE.Mesh(new THREE.TorusGeometry(2.12, 0.045, 6, 48),
+      new THREE.MeshBasicMaterial({ color: 0xf0e2c8, transparent: true, opacity: 0.38, depthWrite: false }));
+    tipArc.position.z = -0.06;
+    group.add(tipArc);
+    return { group: group, blades: blades, disc: disc, innerDisc: innerDisc, tipArc: tipArc };
   }
 
   function buildLandingGear(paint) {
@@ -314,6 +351,23 @@
     micBoom.position.set(0.3, -0.24, -0.3);
     headGroup.add(micBoom);
     pilot.add(headGroup);
+    /* Cream flying scarf: wrapped at the neck, tail streaming back over
+       the seat and waving with airspeed so the pilot never sits stiff. */
+    var scarfMat = std(0xe6d3ac, 0.92);
+    var scarfWrap = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.11, 8, 16), scarfMat);
+    scarfWrap.rotation.x = Math.PI / 2.25;
+    scarfWrap.position.set(0, 0.72, -0.02);
+    pilot.add(scarfWrap);
+    var scarfTail = new THREE.Group();
+    scarfTail.position.set(0.16, 0.74, 0.22);
+    var scarfCloth = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.035, 0.95), scarfMat);
+    scarfCloth.position.z = 0.46;
+    scarfTail.add(scarfCloth);
+    var scarfTip = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.03, 0.4),
+      std(0xb04038, 0.92));
+    scarfTip.position.set(0, 0.02, 1.05);
+    scarfTail.add(scarfTip);
+    pilot.add(scarfTail);
 
     /* Arms reaching forward-down to the control stick, gloves gripping it. */
     var arms = [];
@@ -371,7 +425,7 @@
       pilot.add(hip);
       legs.push({ hip: hip, knee: knee, side: s });
     });
-    return { group: pilot, head: headGroup, torso: torso, eyes: eyes, arms: arms, legs: legs };
+    return { group: pilot, head: headGroup, torso: torso, eyes: eyes, arms: arms, legs: legs, scarf: scarfTail };
   }
 
   function buildCockpit(paint, stripe) {
@@ -382,33 +436,36 @@
     var seat = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.5, 0.28), std(0x8a3324, 0.9));
     seat.position.set(0, 0.95, 1.35); seat.rotation.x = 0.18;
     group.add(seat);
-    var headrest = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.55, 0.24), std(0x6e281c, 0.9));
-    headrest.position.set(0, 1.85, 1.52); headrest.rotation.x = 0.18;
+    var headrest = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.42, 0.2), std(0x6e281c, 0.9));
+    headrest.position.set(0, 1.66, 1.52); headrest.rotation.x = 0.18;
     group.add(headrest);
     /* Bubble canopy: transparent shell + frame arcs. */
     var canopy = new THREE.Mesh(new THREE.SphereGeometry(1.02, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.62),
-      new THREE.MeshStandardMaterial({ color: 0xe8b48a, roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.30, side: THREE.DoubleSide, depthWrite: false }));
+      new THREE.MeshStandardMaterial({ color: 0xd9a06a, roughness: 0.05, metalness: 0.55, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false }));
     canopy.scale.set(0.82, 0.95, 1.75);
     canopy.position.set(0, 0.62, 0.28);
     group.add(canopy);
+    var frameMeshes = [];
     [-0.95, 0.1, 1.15].forEach(function (z) {
       var frame = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.055, 8, 22, Math.PI), paintMat(paint));
       frame.position.set(0, 0.66, z);
       frame.scale.set(0.95, 1.05, 1);
       group.add(frame);
+      frameMeshes.push(frame);
     });
     var spine = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 2.5), paintMat(paint));
     spine.position.set(0, 1.56, 0.1); spine.rotation.x = 0.06;
     group.add(spine);
+    frameMeshes.push(spine);
     /* Instrument panel with a live gauge canvas (drawn by the HUD module). */
     var panelTex = EW.textTexture(function () {}, 512, 256);
-    var panel = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.84, 0.14),
+    var panel = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.82, 0.14),
       [std(0x16222f), std(0x16222f), std(0x16222f), std(0x16222f),
        new THREE.MeshBasicMaterial({ map: panelTex.texture }), std(0x16222f)]);
-    panel.position.set(0, 0.82, -1.12); panel.rotation.x = -0.52;
+    panel.position.set(0, 0.86, -1.48); panel.rotation.x = -0.46;
     group.add(panel);
-    var glareShield = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.06, 0.28), std(0x101a26, 0.95));
-    glareShield.position.set(0, 1.22, -1.32); glareShield.rotation.x = 0.22;
+    var glareShield = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.06, 0.24), std(0x101a26, 0.95));
+    glareShield.position.set(0, 1.24, -1.68); glareShield.rotation.x = 0.2;
     group.add(glareShield);
     /* Control stick + throttle quadrant the pilot's hands follow. */
     var stickPivot = new THREE.Group();
@@ -423,7 +480,10 @@
     var quadrant = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.8), std(0x2a3542, 0.85));
     quadrant.position.set(-0.72, 0.72, -0.35);
     group.add(quadrant);
-    return { group: group, panelTex: panelTex, stick: stickPivot, canopy: canopy };
+    return {
+      group: group, panelTex: panelTex, stick: stickPivot, canopy: canopy,
+      tub: tub, seat: seat, headrest: headrest, frames: frameMeshes
+    };
   }
 
   /* Build one complete SWIFT S1. Returns handles for animation. */
@@ -465,9 +525,24 @@
     emitters.push(new THREE.Vector3(0, -0.25, 3.75));
 
     var blinkPhase = Math.random() * 6.28;
+    var cockpitView = false;
     return {
       root: root, body: body, pilot: pilot, cockpit: cockpit,
       emitters: emitters,
+      /* From the pilot's seat a spinning prop is a translucent disc,
+         never a frozen black blade across the windscreen. */
+      setCockpitView: function (on) {
+        cockpitView = on;
+        prop.blades.visible = !on;
+        /* The solid tub, seat and canopy frames exist for outside
+           views; from the pilot's eyes they would wall off the nose,
+           wings and panel, so they step aside in cockpit view. */
+        cockpit.tub.visible = !on;
+        cockpit.seat.visible = !on;
+        cockpit.headrest.visible = !on;
+        cockpit.frames.forEach(function (f) { f.visible = !on; });
+        tail.group.visible = !on;
+      },
       setPaint: function (newPaint, newStripe) {
         root.traverse(function (o) {
           if (o.isMesh && o.material && o.material.userData && o.material.userData.paintRole) {
@@ -479,11 +554,19 @@
          lookTarget: world position the pilot glances toward, or null. */
       animate: function (dt, t, surfaces, rpm, bank, lookDirLocal, throttle) {
         prop.blades.rotation.z -= dt * (4 + rpm * 0.028);
-        prop.disc.material.opacity = EW.clamp(rpm / 2600, 0, 1) * 0.10;
+        var blur = EW.clamp(rpm / 2600, 0, 1);
+        prop.disc.material.opacity = blur * (cockpitView ? 0.13 : 0.16);
+        prop.innerDisc.material.opacity = blur * (cockpitView ? 0.10 : 0.16);
+        prop.tipArc.material.opacity = blur * (cockpitView ? 0.22 : 0.38);
+        if (pilot.scarf) {
+          pilot.scarf.rotation.x = -0.14 + Math.sin(t * 9.2) * 0.13 * (0.4 + throttle);
+          pilot.scarf.rotation.y = Math.sin(t * 6.7) * 0.22 * (0.4 + throttle) -
+            surfaces.rudder * 0.3;
+        }
         wing.ailerons.forEach(function (a) {
           a.pivot.rotation.x = surfaces.aileron * 0.5 * a.side;
           var on = Math.sin(t * 4.4 + blinkPhase) > 0.25;
-          a.nav.material.color.setHex(on ? (a.side < 0 ? 0xc45a52 : 0x5c8a6c) : 0x3a2c2c);
+          a.nav.material.color.setHex(on ? (a.side < 0 ? 0xd05244 : 0x4d9a68) : 0x3a2c2c);
         });
         tail.elevator.rotation.x = -surfaces.elevator * 0.45;
         tail.rudder.rotation.y = surfaces.rudder * 0.5;

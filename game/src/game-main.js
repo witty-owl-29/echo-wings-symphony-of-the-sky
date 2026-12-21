@@ -207,9 +207,29 @@
   var judges = EW.createJudges();
   var conductorView = null, conductorCtx = { sync: null, smokeOn: false, ringDist: null };
   var syncHistory = [];
+  /* Live show-radio log: tower, conductor and crowd calls driven by the
+     real event stream (pass clearances, accepted/completed/missed
+     calls, scored maneuvers, the finale) — never scripted decoration.
+     Keeps the last three transmissions on the HUD. */
+  var radioLog = [];
+  function pushRadio(speaker, text) {
+    radioLog.push({ speaker: speaker, text: text });
+    if (radioLog.length > 24) radioLog.shift();
+    var box = document.getElementById('radio-lines');
+    if (!box) return;
+    box.innerHTML = radioLog.slice(-3).map(function (r) {
+      return '<div class="radio-line"><b>' + r.speaker + '</b> ' + r.text + '</div>';
+    }).join('');
+  }
+  function clearRadio() {
+    radioLog = [];
+    var box = document.getElementById('radio-lines');
+    if (box) box.innerHTML = '';
+  }
   var conductor = EW.createConductor(function (kind, call, reward) {
     if (kind === 'accepted') {
       EW.showFeedback('♪ ' + call.def.name, call.def.need + ' — hold it!');
+      pushRadio('CONDUCTOR', call.def.name + ' accepted');
       chime(660);
     } else if (kind === 'completed') {
       var gained = Math.round(reward * combo);
@@ -219,11 +239,14 @@
       maneuverLog.push({ id: 'conductor-' + call.def.id, name: '♪ ' + call.def.name,
         points: gained, pass: passIndex + 1 });
       EW.showFeedback('♪ CALL COMPLETE', call.def.name + '  +' + EW.formatScore(gained));
+      pushRadio('TOWER', call.def.name + ' complete +' + EW.formatScore(gained) +
+        ' · crowd ' + Math.round(crowd) + '%');
       chime(880);
     } else if (kind === 'failed') {
       crowd = clamp(crowd - 8, 0, 100);
       combo = Math.max(1, combo - 1);
       EW.showFeedback('♪ CALL MISSED', call.def.name + ' window closed');
+      pushRadio('CONDUCTOR', call.def.name + ' missed');
       chime(220);
     }
   });
@@ -256,6 +279,8 @@
     crowd = clamp(crowd + def.points / 42, 0, 100);
     if (crowd >= 96) { launchConfetti(); crowd = 78; score += 500; EW.showFeedback('CROWD GOES WILD!', '+500 bonus'); }
     else EW.showFeedback(def.praise, def.name + '  +' + EW.formatScore(gained));
+    pushRadio('ECHO ' + (passIndex + 1), def.name + ' +' + EW.formatScore(gained) +
+      (combo > 1 ? ' · combo ×' + combo : ''));
     judges.recordManeuver(id, def.points);
     if (id === 'precision') judges.stats().rings++;
     maneuverLog.push({ id: id, name: def.name, points: gained, pass: passIndex + 1 });
@@ -398,6 +423,7 @@
     recordings = [];
     score = 0; combo = 1; comboTimer = 0; crowd = 26; maneuverLog = [];
     judges.reset(); conductor.reset(); conductorView = null; syncHistory = [];
+    clearRadio();
     hero.root.visible = false;
     menuEl.classList.add('hidden');
     hidePanel(); replayBar.classList.add('hidden');
@@ -431,6 +457,8 @@
     replayBar.classList.add('hidden');
     EW.clearFeedback();
     promptText = index === 0 ? 'HOLD SPACE — SMOKE TO BEGIN YOUR SHOW' : 'MATCH YOUR ECHO — HOLD THE GOLD SLOT';
+    pushRadio('TOWER', 'Echo ' + (index + 1) + ' ' + EW.PASSES[index].name +
+      ' cleared' + (index ? ' — form up' : ' — solo line'));
     world.rings.forEach(function (r) { r.mesh.material.color.setHex(0xa8742a); });
     snapCameraBehind();
     updateScoreboard();
@@ -534,6 +562,7 @@
     crowd = 92;
     syncNow = null; echoDistance = 0;
     EW.clearFeedback();
+    pushRadio('TOWER', 'Grand finale — ' + available.length + ' aircraft, smoke on');
     document.getElementById('rp-finish').textContent = isPreview ? '← BACK TO REVIEW' : 'RESULTS →';
     updateReplayBar();
     seekReplay(0);
@@ -877,13 +906,16 @@
   }
   function updateCamera(dt, focusPos, focusQuat, modeName, boostFov) {
     var axes = EW.flightAxes(focusQuat);
-    var targetFov = boostFov ? 76 : 66;
+    var targetFov = modeName === 'cockpit' ? 72 : boostFov ? 76 : 66;
     camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 4);
     camera.updateProjectionMatrix();
     if (modeName === 'cockpit') {
-      tmpV.copy(focusPos).addScaledVector(axes.up, 2.15).addScaledVector(axes.fwd, -0.25);
+      /* Over the pilot's shoulder: gauge panel low in frame, nose and
+         prop blur ahead, both wings sweeping the lower corners and the
+         horizon readable above the cowling. */
+      tmpV.copy(focusPos).addScaledVector(axes.up, 2.52).addScaledVector(axes.fwd, -2.15);
       camera.position.copy(tmpV);
-      tmpV2.copy(focusPos).addScaledVector(axes.fwd, 120).addScaledVector(axes.up, -15);
+      tmpV2.copy(focusPos).addScaledVector(axes.fwd, 120).addScaledVector(axes.up, -30);
       camera.up.copy(axes.up);
       camera.lookAt(tmpV2);
       camera.up.set(0, 1, 0);
@@ -1190,6 +1222,7 @@
       for (var sIdx = 0; sIdx < steps && screen === 'flying'; sIdx++) stepFlying(sub);
       if (state) {
         planes[passIndex].pilot.group.visible = cameraMode !== 'cockpit';
+        planes[passIndex].setCockpitView(cameraMode === 'cockpit');
         trails.forEach(function (t, ti) { t.setVisible(!(cameraMode === 'cockpit' && ti === passIndex)); });
         planes[passIndex].cockpit.canopy.visible = cameraMode !== 'cockpit';
         updateCamera(dt, state.pos, state.quat, cameraMode, state.boosting);
@@ -1232,6 +1265,13 @@
         }
       }
       if (focus) {
+        planes.forEach(function (pl, pi) {
+          pl.setCockpitView(replay.cam === 'cockpit' && pi === focusIdx);
+          if (pi === focusIdx) {
+            pl.pilot.group.visible = replay.cam !== 'cockpit';
+            pl.cockpit.canopy.visible = replay.cam !== 'cockpit';
+          }
+        });
         updateCamera(dt, focus.pos, focus.quat, replay.cam, false);
         updateFinaleHud(focus, focusIdx, dt);
       }
@@ -1372,6 +1412,7 @@
         echoDistance: Math.round(echoDistance), slotError: Math.round(slotError),
         recordings: recordings.map(function (r) { return r ? r.length : 0; }),
         maneuvers: maneuverLog.slice(),
+        radio: radioLog.slice(),
         conductor: conductorView,
         conductorStats: conductor.stats(),
         instruments: state ? EW.deriveInstruments(state, conductorCtx) : null,
@@ -1533,7 +1574,13 @@
          ribbons trailing behind them, shore town and blue dusk sea below,
          Conductor hand open over the analog six-pack. */
       this.stagePass(4, 5.2);
-      this.frameFormation(50, -34, 14, 8, 6, -8, 58);
+      slotMarker.visible = false;
+      corridorRings.forEach(function (r) { r.visible = false; });
+      world.rings.forEach(function (r) { r.mesh.visible = false; });
+      /* Rear-quarter, close on the azure Echo: it fills the left-centre
+         foreground while gold, emerald and violet echelon away over
+         the glittering bay and the lit shore town. */
+      this.frameFormation(24, -17, 6, 26, 12, -12, 54);
       EW.updateHud(hudView(), 0.016);
       shotFreeze = true;
       return this.snapshot();
@@ -1556,7 +1603,7 @@
         this.simulate(0.55, 'autopilot');
       }
       var axesC = EW.flightAxes(state.quat);
-      state.pos.addScaledVector(axesC.fwd, -30).addScaledVector(axesC.right, 6).add(new THREE.Vector3(0, -4, 0));
+      state.pos.addScaledVector(axesC.fwd, -25).addScaledVector(axesC.right, 5).add(new THREE.Vector3(0, -3, 0));
       planes[passIndex].root.position.copy(state.pos);
       this.simulate(0.05, 'autopilot');
       cameraMode = 'cockpit';
@@ -1565,6 +1612,9 @@
       corridorRings.forEach(function (r) { r.visible = false; });
       planes[passIndex].pilot.group.visible = false;
       planes[passIndex].cockpit.canopy.visible = false;
+      planes[passIndex].setCockpitView(true);
+      planes[passIndex].animate(0.016, simTime,
+        { aileron: 0.15, elevator: 0.1, rudder: 0 }, state.rpm, 0, null, state.throttle);
       updateCamera(0.5, state.pos, state.quat, 'cockpit', false);
       trails.forEach(function (t) { t.update(state.time, camera); });
       EW.drawCockpitPanel(planes[passIndex].cockpit.panelTex, state, syncNow);
@@ -1581,11 +1631,14 @@
       startFinale(false);
       replay.director = false; replay.cam = 'overview'; replay.playing = false;
       seekReplay(6.4);
+      world.rings.forEach(function (r) { r.mesh.visible = false; });
+      corridorRings.forEach(function (r) { r.visible = false; });
+      slotMarker.visible = false;
       /* Camera ahead-right and slightly above the formation, looking
          down past it: all five aircraft large on the diagonal with the
          shore town, stadium crowd, runway and dusk sea below them
          instead of empty sky. */
-      this.frameReplay(-36, 36, 6, -4, 2, -14, 56);
+      this.frameReplay(-34, 30, 4, -2, 0, -16, 54);
       launchConfetti();
       EW.clearFeedback();
       updateFinaleHud(echoSamples[2], 2, 0.016);
@@ -1598,7 +1651,7 @@
          pass, three Conductor calls priced from fuel, smoke, sync and
          judges on the HUD, ribbons curving away over the town. */
       this.stagePass(4, 6.1);
-      this.frameFormation(44, 36, 16, 22, -4, -14, 58);
+      this.frameFormation(36, 28, 12, 24, -2, -12, 56);
       EW.updateHud(hudView(), 0.016);
       shotFreeze = true;
       return this.snapshot();

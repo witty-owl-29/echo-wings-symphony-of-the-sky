@@ -32,6 +32,10 @@ right pick changes with the flight. Press **1/2/3** (or tap a card) to accept:
 hold its condition inside the countdown to bank points × combo, lift the crowd
 and raise the combo — let the window lapse and crowd/combo fall. Progress,
 pricing and payout all read the same simulated state the instruments show.
+A live **show-radio log** (118.70) narrates the same event stream — tower
+clearances per pass, conductor calls accepted/completed/missed, scored
+maneuvers with combo, and the grand-finale call — keeping the last three
+transmissions on the HUD.
 
 ## Features
 
@@ -43,13 +47,19 @@ pricing and payout all read the same simulated state the instruments show.
   gameplay, combo ×1–×5, crowd excitement with confetti
 - Azure Bay at sunset: amber-to-dusky-violet sky shader with a low sun,
   deep blue dusk sea with a gold sun-glitter path and breathing foam line,
-  olive coastal hills, warm concrete city with windowed facades, balconies, rooftop plant,
-  shore road and lit windows, floodlit
+  ridge-textured olive mountains, warm concrete city with three windowed
+  facade families, varied roofs, balconies, rooftop plant, glowing windows,
+  promenade lamps on real poles, floodlit
   airshow stadium with crowd + live LED scoreboard, runway edge lights,
-  hangars, control tower, suspension bridge, balloons, boats, lighthouse
-- SWIFT S1 aerobatic aircraft: slim elliptical fuselage, panel lines,
-  formation lights, pivoted control surfaces, bubble canopy,
-  animated pilot (blinking, head tracking the formation, hands on the stick)
+  hangars, control tower, suspension bridge, balloons, boats, lighthouse,
+  layered faceted trees and pines
+- SWIFT S1 aerobatic aircraft: slim elliptical fuselage, panel seams and
+  wing panel lines, exhaust stains, formation lights, pivoted control
+  surfaces, tinted bubble canopy, prop-blur disc with tip arc,
+  animated pilot (blinking, head tracking the formation, hands on the
+  stick, cream scarf streaming in the slipstream)
+- Coloured display smoke as billowing soft puffs over a slim core ribbon,
+  swelling and dissolving with age in five dusk colours
 - Real analog six-pack (airspeed with colour arcs, altimeter, attitude,
   heading compass, vertical speed, RPM with redline) plus full digital
   instruments, all derived from the simulated state: airspeed,
