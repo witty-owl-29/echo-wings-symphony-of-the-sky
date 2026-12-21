@@ -20,28 +20,46 @@
       [0.02, -3.1], [0.55, -3.0], [0.92, -2.7], [1.08, -2.2], [1.12, -1.5],
       [1.05, -0.6], [0.95, 0.4], [0.78, 1.3], [0.55, 2.1], [0.34, 2.8], [0.16, 3.35], [0.03, 3.6]
     ].map(function (p) { return new THREE.Vector2(p[0], p[1]); });
-    var body = new THREE.Mesh(new THREE.LatheGeometry(profile, 26), paintMat(paint));
+    var body = new THREE.Mesh(new THREE.LatheGeometry(profile, 30), paintMat(paint));
     body.rotation.x = Math.PI / 2;            /* lathe axis y -> z, nose toward -z */
-    body.scale.set(0.92, 1, 1.08);
+    /* Slim elliptical section, longer tail cone: a real aerobatic
+       fuselage, not a toy barrel. */
+    body.scale.set(0.82, 1.06, 0.95);
     body.castShadow = true;
     group.add(body);
+    /* Panel lines: subtle dark rings where cowling and tail sections join,
+       plus a dorsal spine fairing running into the fin. */
+    [[-1.55, 0.93], [0.55, 0.82], [1.95, 0.55]].forEach(function (ring) {
+      var line = new THREE.Mesh(new THREE.TorusGeometry(ring[1], 0.022, 6, 30),
+        std(0x1c161c, 0.7));
+      line.position.z = ring[0]; line.scale.set(0.84, 0.97, 1);
+      group.add(line);
+    });
+    var spine = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8), paintMat(paint));
+    spine.scale.set(0.42, 0.55, 3.4); spine.position.set(0, 0.72, 1.55);
+    group.add(spine);
     /* Cowling band + air intakes + exhausts. */
-    var cowl = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.16, 10, 26), paintMat(stripe));
-    cowl.position.z = -2.25; cowl.scale.set(0.95, 1.1, 1); group.add(cowl);
+    var cowl = new THREE.Mesh(new THREE.TorusGeometry(0.94, 0.15, 10, 28), paintMat(stripe));
+    cowl.position.z = -2.3; cowl.scale.set(0.86, 1.0, 1); group.add(cowl);
     [-1, 1].forEach(function (s) {
-      var intake = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), std(0x1a2733, 0.6));
-      intake.scale.set(0.7, 0.8, 1.3); intake.position.set(s * 0.78, -0.35, -2.75);
+      var intake = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), std(0x141c26, 0.6));
+      intake.scale.set(0.66, 0.78, 1.35); intake.position.set(s * 0.66, -0.34, -2.82);
       group.add(intake);
-      var exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.9, 8), std(0x555f6a, 0.45, 0.6));
-      exhaust.rotation.x = Math.PI / 2.3; exhaust.position.set(s * 0.82, -0.72, -1.9);
+      var exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.95, 8), std(0x555f6a, 0.45, 0.6));
+      exhaust.rotation.x = Math.PI / 2.3; exhaust.position.set(s * 0.7, -0.68, -1.95);
       group.add(exhaust);
+      /* Formation light strip on each flank, lit amber at dusk. */
+      var strip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.09, 1.7),
+        new THREE.MeshBasicMaterial({ color: 0xe8b06a }));
+      strip.position.set(s * 0.8, 0.34, 0.9); strip.rotation.x = 0.05;
+      group.add(strip);
     });
     /* Racing stripes sweeping along both flanks. */
     [-1, 1].forEach(function (s) {
       for (var i = 0; i < 2; i++) {
-        var stripeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.3 - i * 0.1, 4.6),
+        var stripeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.28 - i * 0.1, 4.4),
           paintMat(i === 0 ? stripe : 0x241c2c));
-        stripeMesh.position.set(s * (0.99 - i * 0.06), 0.12 - i * 0.38, 0.15);
+        stripeMesh.position.set(s * (0.87 - i * 0.05), 0.1 - i * 0.36, 0.1);
         stripeMesh.rotation.x = 0.045;
         group.add(stripeMesh);
       }
@@ -461,7 +479,7 @@
          lookTarget: world position the pilot glances toward, or null. */
       animate: function (dt, t, surfaces, rpm, bank, lookDirLocal, throttle) {
         prop.blades.rotation.z -= dt * (4 + rpm * 0.028);
-        prop.disc.material.opacity = EW.clamp(rpm / 2600, 0, 1) * 0.16;
+        prop.disc.material.opacity = EW.clamp(rpm / 2600, 0, 1) * 0.10;
         wing.ailerons.forEach(function (a) {
           a.pivot.rotation.x = surfaces.aileron * 0.5 * a.side;
           var on = Math.sin(t * 4.4 + blinkPhase) > 0.25;

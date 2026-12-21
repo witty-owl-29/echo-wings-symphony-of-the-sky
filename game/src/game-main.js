@@ -15,18 +15,18 @@
   /* ACES filmic roll-off keeps the amber horizon and metallic paint from
      clipping while shadow detail survives — the realistic-sunset look. */
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.04;
+  renderer.toneMappingExposure = 0.98;
   var scene = new THREE.Scene();
   scene.fog = new THREE.Fog(EW.SUNSET.fogColor, 1700, 4600);
   var camera = new THREE.PerspectiveCamera(66, 1, 0.5, 6000);
   camera.position.set(-260, 150, 420);
 
   /* Dusky violet sky bounce over warm earth bounce. */
-  var hemi = new THREE.HemisphereLight(EW.SUNSET.hemiSky, EW.SUNSET.hemiGround, 0.48);
+  var hemi = new THREE.HemisphereLight(EW.SUNSET.hemiSky, EW.SUNSET.hemiGround, 0.38);
   scene.add(hemi);
   /* Low warm sun over the sea: long soft shadows, golden rim light. The
      light rig follows the camera along the shared sunset direction. */
-  var sun = new THREE.DirectionalLight(EW.SUNSET.sunColor, 1.62);
+  var sun = new THREE.DirectionalLight(EW.SUNSET.sunColor, 1.5);
   sun.position.copy(EW.SUNSET.dir).multiplyScalar(950);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -102,8 +102,8 @@
   slotMarker.visible = false;
   scene.add(slotMarker);
   var corridorRings = [0, 1, 2].map(function () {
-    var r = new THREE.Mesh(new THREE.TorusGeometry(11, 0.4, 8, 30),
-      new THREE.MeshBasicMaterial({ color: 0x7fa8b0, transparent: true, opacity: 0.7 }));
+    var r = new THREE.Mesh(new THREE.TorusGeometry(6, 0.35, 8, 30),
+      new THREE.MeshBasicMaterial({ color: 0xb87a26, transparent: true, opacity: 0.35 }));
     r.visible = false; scene.add(r); return r;
   });
   /* Confetti over the stadium at peak crowd excitement / finale. */
@@ -111,8 +111,8 @@
   var confettiPos = new Float32Array(600 * 3), confettiCol = new Float32Array(600 * 3);
   var confettiVel = [];
   (function () {
-    var cols = [new THREE.Color(0xc23a4a), new THREE.Color(0xd9a84d), new THREE.Color(0x3a7ab8),
-                new THREE.Color(0x2e9a72), new THREE.Color(0x8a6ab8)];
+    var cols = [new THREE.Color(0xb04038), new THREE.Color(0xd09a44), new THREE.Color(0x5a7fa8),
+                new THREE.Color(0x4a8a7c), new THREE.Color(0xf0e2c8)];
     for (var i = 0; i < 600; i++) {
       confettiPos.set([-40 + (Math.random() - 0.5) * 260, -50, -55 + (Math.random() - 0.5) * 180], i * 3);
       var c = cols[i % 5];
@@ -155,12 +155,20 @@
       audio.engineOsc.connect(engineFilter); engineFilter.connect(audio.engineGain);
       audio.engineGain.connect(audio.master);
       audio.engineOsc.start();
+      /* Propeller blade-pass harmonic: three blades at engine RPM, the
+         buzz you actually hear in an aerobatic cockpit. */
+      audio.propOsc = ctx.createOscillator();
+      audio.propOsc.type = 'triangle';
+      audio.propGain = ctx.createGain(); audio.propGain.gain.value = 0;
+      audio.propOsc.connect(audio.propGain); audio.propGain.connect(audio.master);
+      audio.propOsc.start();
       var noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       var data = noiseBuf.getChannelData(0);
       for (var i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
       var wind = ctx.createBufferSource(); wind.buffer = noiseBuf; wind.loop = true;
       var windFilter = ctx.createBiquadFilter();
       windFilter.type = 'bandpass'; windFilter.frequency.value = 900;
+      audio.windFilter = windFilter;
       audio.windGain = ctx.createGain(); audio.windGain.gain.value = 0;
       wind.connect(windFilter); windFilter.connect(audio.windGain); audio.windGain.connect(audio.master);
       wind.start();
@@ -180,6 +188,13 @@
     var t = audio.ctx.currentTime;
     audio.engineOsc.frequency.setTargetAtTime(42 + state.rpm * 0.045, t, 0.08);
     audio.engineGain.gain.setTargetAtTime(flying ? 0.028 + state.throttle * 0.05 : 0, t, 0.12);
+    if (audio.propOsc) {
+      audio.propOsc.frequency.setTargetAtTime(state.rpm / 60 * 3, t, 0.08);
+      audio.propGain.gain.setTargetAtTime(flying ? 0.012 + state.throttle * 0.03 : 0, t, 0.12);
+    }
+    if (audio.windFilter) {
+      audio.windFilter.frequency.setTargetAtTime(420 + state.airspeed * 11, t, 0.15);
+    }
     audio.windGain.gain.setTargetAtTime(flying ? clamp(state.airspeed / 900, 0, 0.13) : 0, t, 0.15);
   }
 
@@ -375,6 +390,7 @@
     };
   }
   function startShow(newMode) {
+    shotFreeze = false;
     initAudio();
     mode = newMode;
     passCount = mode === 'championship' ? 5 : mode === 'quick' ? 3 : 1;
@@ -403,6 +419,7 @@
     syncNow = null; prevRates = { pitch: 0, roll: 0 };
     planes.forEach(function (plane, i) {
       plane.root.visible = i <= index && (mode !== 'free' || i === 0);
+      trails[i].setVisible(true);
       trails[i].clear();
       trails[i].setColor(i === index && mode === 'free'
         ? EW.SMOKE_COLORS[save.smokeColor].hex : EW.PASSES[i].smoke);
@@ -414,7 +431,7 @@
     replayBar.classList.add('hidden');
     EW.clearFeedback();
     promptText = index === 0 ? 'HOLD SPACE — SMOKE TO BEGIN YOUR SHOW' : 'MATCH YOUR ECHO — HOLD THE GOLD SLOT';
-    world.rings.forEach(function (r) { r.mesh.material.color.setHex(0xb87a26); });
+    world.rings.forEach(function (r) { r.mesh.material.color.setHex(0xa8742a); });
     snapCameraBehind();
     updateScoreboard();
   }
@@ -932,7 +949,7 @@
       var laneDelta = EW.PASSES[passIndex].lane - EW.PASSES[passIndex - 1].lane;
       var form = EW.formationSync(state, leadSample, laneDelta);
       syncNow = form.sync; echoDistance = form.echoDistance; slotError = form.slotError;
-      slotMarker.visible = true;
+      slotMarker.visible = cameraMode !== 'cockpit';
       slotMarker.position.copy(form.slot);
       slotMarker.quaternion.copy(leadSample.quat);
       var slotScale = 1 + Math.sin(simTime * 5) * 0.08;
@@ -943,7 +960,7 @@
           state.time + recordings[passIndex - 1][0].t + (k + 1) * 2.6, {});
         if (future && !future.finished) {
           var fAxes = EW.flightAxes(future.quat);
-          ring.visible = true;
+          ring.visible = cameraMode !== 'cockpit';
           ring.position.copy(future.pos).addScaledVector(fAxes.right, laneDelta);
           ring.quaternion.copy(future.quat);
         } else ring.visible = false;
@@ -976,8 +993,8 @@
     var ring = world.rings[ringIndex % world.rings.length];
     world.rings.forEach(function (r, i) {
       var active = i === ringIndex % world.rings.length;
-      r.mesh.material.color.setHex(active ? 0xffc37a : 0xb87a26);
-      r.mesh.material.opacity = active ? 1 : 0.55;
+      r.mesh.material.color.setHex(active ? 0xe8a83e : 0xa8742a);
+      r.mesh.material.opacity = active ? 1 : 0.82;
     });
     if (ringCooldown === 0 && state.pos.distanceTo(ring.pos) < 16.5) {
       detector.ringPassed(state.time);
@@ -1040,7 +1057,7 @@
       timeRemaining: mode === 'free' ? 0 : passDuration - (state ? state.time : 0),
       freeFlight: mode === 'free',
       passPips: mode === 'free' ? '<span style="color:#ffc37a">FREE FLIGHT</span>' : passPips(),
-      score: score, combo: combo, best: save.best,
+      score: score, combo: combo, best: Math.max(save.best, Math.round(score)),
       squadPips: squadPips(), crowd: crowd,
       judges: j, sync: syncNow, echoDistance: echoDistance,
       conductor: screen === 'flying' ? conductorView : null,
@@ -1095,12 +1112,56 @@
     camera.updateProjectionMatrix();
   }
 
+  /* Finale HUD from the replayed focus aircraft's recorded state. */
+  function updateFinaleHud(focus, focusIdx, dt) {
+    if (!state || !focus) return;
+    var pseudo = {
+      pos: focus.pos, quat: focus.quat, vel: focus.vel,
+      airspeed: focus.vel.length(), altitude: focus.pos.y,
+      verticalSpeed: focus.vel.y, throttle: focus.throttle, rpm: focus.rpm,
+      fuel: focus.fuel, smokeTank: focus.smokeTank, smokeCapacity: 540,
+      gForce: focus.g, engineTemp: focus.temp, damage: focus.damage,
+      angleOfAttack: 0, boostHeat: 0, slip: 0,
+      wind: state ? state.wind : { x: 0, y: 0, z: 0 },
+      fuelFlow: 0.16 + focus.throttle * 0.5,
+      headingDeg: (Math.atan2(-focus.vel.x, focus.vel.z) * 180 / Math.PI + 360) % 360,
+      pitchDeg: 0, rollDeg: 0
+    };
+    var axesF = EW.flightAxes(focus.quat);
+    pseudo.headingDeg = (Math.atan2(axesF.fwd.x, -axesF.fwd.z) * 180 / Math.PI + 360) % 360;
+    pseudo.pitchDeg = Math.asin(clamp(axesF.fwd.y, -1, 1)) * 180 / Math.PI;
+    pseudo.rollDeg = Math.atan2(-axesF.right.y, axesF.up.y) * 180 / Math.PI;
+    var view = hudView();
+    view.state = pseudo;
+    view.conductor = null;
+    view.instruments = EW.deriveInstruments(pseudo, {
+      ringDist: null, ringBearing: null,
+      echoGap: view.echoDistance || null, syncTrend: 0
+    });
+    view.objective = 'GRAND FINALE · ' + recordings.filter(Boolean).length + ' aircraft, your own recorded lines';
+    view.timeRemaining = replay.duration - replay.t;
+    view.freeFlight = false;
+    view.prompt = '';
+    view.warning = '';
+    if (focusIdx > 0 && echoSamples[focusIdx - 1]) {
+      var formF = EW.formationSync(pseudo, echoSamples[focusIdx - 1],
+        EW.PASSES[focusIdx].lane - EW.PASSES[focusIdx - 1].lane);
+      view.sync = formF.sync;
+      view.echoDistance = formF.echoDistance;
+    }
+    EW.updateHud(view, dt);
+  }
+
   /* ---------------- main loop ---------------- */
   var clock = new THREE.Clock();
   var scoreboardTimer = 0, panelTimer = 0;
+  /* Screenshot director freeze: holds a posed frame exactly as composed
+     (camera, trails, HUD) while the renderer keeps presenting it. */
+  var shotFreeze = false;
   function frame() {
     requestAnimationFrame(frame);
     var dt = Math.min(clock.getDelta(), 0.1);
+    if (shotFreeze) { renderer.render(scene, camera); return; }
     if (screen !== 'paused') simTime += dt;
     world.update(simTime, crowd, dt);
     sun.position.copy(camera.position).addScaledVector(EW.SUNSET.dir, 950);
@@ -1129,6 +1190,7 @@
       for (var sIdx = 0; sIdx < steps && screen === 'flying'; sIdx++) stepFlying(sub);
       if (state) {
         planes[passIndex].pilot.group.visible = cameraMode !== 'cockpit';
+        trails.forEach(function (t, ti) { t.setVisible(!(cameraMode === 'cockpit' && ti === passIndex)); });
         planes[passIndex].cockpit.canopy.visible = cameraMode !== 'cockpit';
         updateCamera(dt, state.pos, state.quat, cameraMode, state.boosting);
         trails.forEach(function (t) { t.update(state.time, camera); });
@@ -1171,44 +1233,9 @@
       }
       if (focus) {
         updateCamera(dt, focus.pos, focus.quat, replay.cam, false);
-        if (state) {
-          var pseudo = {
-            pos: focus.pos, quat: focus.quat, vel: focus.vel,
-            airspeed: focus.vel.length(), altitude: focus.pos.y,
-            verticalSpeed: focus.vel.y, throttle: focus.throttle, rpm: focus.rpm,
-            fuel: focus.fuel, smokeTank: focus.smokeTank, smokeCapacity: 540,
-            gForce: focus.g, engineTemp: focus.temp, damage: focus.damage,
-            angleOfAttack: 0, boostHeat: 0, slip: 0,
-            wind: state ? state.wind : { x: 0, y: 0, z: 0 },
-            fuelFlow: 0.16 + focus.throttle * 0.5,
-            headingDeg: (Math.atan2(-focus.vel.x, focus.vel.z) * 180 / Math.PI + 360) % 360,
-            pitchDeg: 0, rollDeg: 0
-          };
-          var axesF = EW.flightAxes(focus.quat);
-          pseudo.headingDeg = (Math.atan2(axesF.fwd.x, -axesF.fwd.z) * 180 / Math.PI + 360) % 360;
-          pseudo.pitchDeg = Math.asin(clamp(axesF.fwd.y, -1, 1)) * 180 / Math.PI;
-          pseudo.rollDeg = Math.atan2(-axesF.right.y, axesF.up.y) * 180 / Math.PI;
-          var view = hudView();
-          view.state = pseudo;
-          view.conductor = null;
-          view.instruments = EW.deriveInstruments(pseudo, {
-            ringDist: null, ringBearing: null,
-            echoGap: view.echoDistance || null, syncTrend: 0
-          });
-          view.objective = 'GRAND FINALE · ' + recordings.filter(Boolean).length + ' aircraft, your own recorded lines';
-          view.timeRemaining = replay.duration - replay.t;
-          view.freeFlight = false;
-          view.prompt = '';
-          view.warning = '';
-          if (focusIdx > 0 && echoSamples[focusIdx - 1]) {
-            var formF = EW.formationSync(pseudo, echoSamples[focusIdx - 1],
-              EW.PASSES[focusIdx].lane - EW.PASSES[focusIdx - 1].lane);
-            view.sync = formF.sync;
-            view.echoDistance = formF.echoDistance;
-          }
-          EW.updateHud(view, dt);
-        }
+        updateFinaleHud(focus, focusIdx, dt);
       }
+      updateAudio(state || { rpm: 2000, throttle: 0.7, airspeed: 70 }, true);
       updateAudio(state || { rpm: 2000, throttle: 0.7, airspeed: 70 }, true);
     } else if (screen === 'review' || screen === 'results') {
       /* Slow orbit around the squadron's last positions behind the panel. */
@@ -1237,8 +1264,11 @@
        and altitude, so offset lanes fly exactly parallel — a real squadron. */
     /* Throttle discipline by segment: power for climbs, ease off in turns —
        RPM, fuel flow and temperature all move with the schedule. */
-    var thr = t < 4 ? 0.8 : t < 8.6 ? 0.94 : t < 11.1 ? 0.72 :
-      t < 17 ? 0.68 : t < 21.6 ? 0.92 : t < 26 ? 0.7 : 0.78;
+    /* V3 show line: a hard opening turn onto the eastbound display line
+       along the shore (sea and setting sun ahead), then loop, barrel roll
+       and reversing turns — low over the bay the whole pass. */
+    var thr = t < 6 ? 0.84 : t < 10.2 ? 0.94 : t < 12.4 ? 0.72 :
+      t < 18 ? 0.68 : t < 22.2 ? 0.92 : t < 27 ? 0.7 : 0.78;
     var input = { roll: 0, pitch: 0.05, yaw: 0, throttleDelta: 0, throttleSet: thr,
                   boost: false, smoke: true, levelAssist: false };
     var bank = state ? state.rollDeg : 0;
@@ -1247,22 +1277,23 @@
       input.roll = clamp((desiredDeg - bank) * 0.045, -1, 1);
       input.pitch = clamp((desiredPitchDeg - pitchAtt) * 0.04, -0.7, 0.7);
     }
-    if (t < 4) holdBank(34, 3);
-    else if (t < 8.6) { input.pitch = 0.88; input.roll = clamp((0 - bank) * 0.04, -0.6, 0.6); input.boost = t < 6.2; }
-    else if (t < 11.1) { input.roll = 1; input.pitch = 0.14; }
-    else if (t < 17) holdBank(-56, 3);
-    else if (t < 21.6) { input.pitch = 0.88; input.roll = clamp((0 - bank) * 0.04, -0.6, 0.6); input.boost = t < 19.2; }
-    else if (t < 26) holdBank(54, 3);
-    else if (t < 28.5) { input.roll = -1; input.pitch = 0.14; }
-    else if (t < 34) holdBank(-50, 3);
-    else holdBank(46, 3);
-    if (t > 12.4 && t < 13.4) input.smoke = false;
-    if (t > 22.4 && t < 23.4) input.smoke = false;
+    if (t < 2.2) holdBank(7, 5);          /* wings-level opening climb */
+    else if (t < 6.4) holdBank(52, 0);
+    else if (t < 10.2) { input.pitch = 0.88; input.roll = clamp((0 - bank) * 0.04, -0.6, 0.6); input.boost = t < 8.2; }
+    else if (t < 12.4) { input.roll = 1; input.pitch = 0.14; }
+    else if (t < 18) holdBank(-54, 0);
+    else if (t < 22.2) { input.pitch = 0.88; input.roll = clamp((0 - bank) * 0.04, -0.6, 0.6); input.boost = t < 20.2; }
+    else if (t < 27) holdBank(54, 0);
+    else if (t < 29.2) { input.roll = -1; input.pitch = 0.14; }
+    else if (t < 35) holdBank(-50, 0);
+    else holdBank(46, 0);
+    if (t > 13.4 && t < 14.2) input.smoke = false;
+    if (t > 23.4 && t < 24.2) input.smoke = false;
     if (state) {
-      var looping = (t >= 4 && t < 8.6) || (t >= 17 && t < 21.6);
-      if (!looping) input.pitch += clamp((175 - state.pos.y) * 0.004, -0.3, 0.34);
-      if (state.pos.y < 115) { input.pitch = Math.max(input.pitch, 0.34); input.boost = true; }
-      if (state.pos.y > 350) input.pitch = Math.min(input.pitch, -0.14);
+      var looping = (t >= 6 && t < 10.2) || (t >= 18 && t < 22.2);
+      if (!looping) input.pitch += clamp((165 - state.pos.y) * 0.008, -0.5, 0.4);
+      if (state.pos.y < 118) { input.pitch = Math.max(input.pitch, 0.34); input.boost = true; }
+      if (state.pos.y > 340) input.pitch = Math.min(input.pitch, -0.14);
     }
     return input;
   }
@@ -1294,6 +1325,7 @@
     return recorder.samples();
   }
   function generateDemoShow(passes, seconds) {
+    shotFreeze = false;
     mode = passes >= 5 ? 'championship' : 'quick';
     passCount = passes; passDuration = seconds;
     recordings = []; score = 0; combo = 1; crowd = 40; maneuverLog = [];
@@ -1311,8 +1343,24 @@
     return recordings.map(function (r) { return r.length; });
   }
 
+  /* Horizontal right vector for camera framing: formation lanes are laid
+     out horizontally, so framing offsets must not follow the banked wing. */
+  function flatAxes(quat) {
+    var axes = EW.flightAxes(quat);
+    var right = new THREE.Vector3(axes.right.x, 0, axes.right.z).normalize();
+    var fwd = new THREE.Vector3(axes.fwd.x, 0, axes.fwd.z).normalize();
+    return { fwd: fwd, right: right };
+  }
+
   window.EWGame = {
-    version: 'echo-wings-2.0',
+    version: 'echo-wings-3.0',
+    debugPlanes: function () {
+      return planes.map(function (p) {
+        return { visible: p.root.visible,
+          x: Math.round(p.root.position.x), y: Math.round(p.root.position.y),
+          z: Math.round(p.root.position.z) };
+      });
+    },
     acceptCall: function (i) { EW.onConductorPick(i); return this.snapshot(); },
     screen: function () { return screen; },
     snapshot: function () {
@@ -1431,64 +1479,123 @@
     setQuality: function (q) { save.settings.quality = q; EW.storeSave(save); applyQuality(); },
     grantStars: function (n) { save.stars += n; EW.storeSave(save); },
     saveData: function () { return JSON.parse(JSON.stringify(save)); },
-    /* Deterministic screenshot poses, all from real simulated flight. */
-    shotCover: function () {
-      /* Live fifth pass: four recorded Echoes + the player, Conductor hand
-         open — the decision system and full instrument stack in frame. */
-      generateDemoShow(4, 40);
+    /* Frame the whole squadron from a formation-relative offset: the
+       camera sits `back` metres behind the formation centre (negative =
+       ahead of it), `side` metres to its right and `up` metres above it,
+       looking at a point `lookAhead` / `lookSide` / `lookUp` from centre.
+       Used by the screenshot poses so all five aircraft stay in frame. */
+    frameFormation: function (back, side, up, lookAhead, lookSide, lookUp, fov) {
+      var axes = flatAxes(state.quat);
+      var centre = state.pos.clone()
+        .addScaledVector(axes.right, -EW.PASSES[passIndex].lane);
+      camPos.copy(centre).addScaledVector(axes.fwd, -back)
+        .addScaledVector(axes.right, side).add(new THREE.Vector3(0, up, 0));
+      camLook.copy(centre).addScaledVector(axes.fwd, lookAhead)
+        .addScaledVector(axes.right, lookSide).add(new THREE.Vector3(0, lookUp, 0));
+      camera.position.copy(camPos); camera.lookAt(camLook);
+      camera.fov = fov || 62; camera.updateProjectionMatrix();
+      trails.forEach(function (t) { t.update(state.time, camera); });
+      return { centre: [Math.round(centre.x), Math.round(centre.y), Math.round(centre.z)],
+               cam: [Math.round(camPos.x), Math.round(camPos.y), Math.round(camPos.z)] };
+    },
+    /* Same framing for the finale replay, centred on the gold aircraft. */
+    frameReplay: function (back, side, up, lookAhead, lookSide, lookUp, fov) {
+      var focus = echoSamples[2];
+      var axes = flatAxes(focus.quat);
+      var centre = focus.pos.clone();
+      camPos.copy(centre).addScaledVector(axes.fwd, -back)
+        .addScaledVector(axes.right, side).add(new THREE.Vector3(0, up, 0));
+      camLook.copy(centre).addScaledVector(axes.fwd, lookAhead)
+        .addScaledVector(axes.right, lookSide).add(new THREE.Vector3(0, lookUp, 0));
+      camera.position.copy(camPos); camera.lookAt(camLook);
+      camera.fov = fov || 62; camera.updateProjectionMatrix();
+      trails.forEach(function (t) { t.update(replay.t, camera); });
+      return { centre: [Math.round(centre.x), Math.round(centre.y), Math.round(centre.z)],
+               cam: [Math.round(camPos.x), Math.round(camPos.y), Math.round(camPos.z)] };
+    },
+    /* Stage a live pass beside its recorded Echoes at a chosen moment. */
+    stagePass: function (pass, seconds) {
+      generateDemoShow(pass, 40);
       mode = 'championship'; passCount = 5; passDuration = 40;
       conductor.reset(); conductorView = null;
-      startPass(4);
-      this.simulate(2.7, 'autopilot');
-      var axes = EW.flightAxes(state.quat);
-      camPos.copy(state.pos).addScaledVector(axes.fwd, -36)
-        .addScaledVector(axes.right, -17).add(new THREE.Vector3(0, 8, 0));
-      camLook.copy(state.pos).addScaledVector(axes.fwd, 34).add(new THREE.Vector3(0, -6, 0));
-      camera.position.copy(camPos); camera.lookAt(camLook);
-      camera.fov = 64; camera.updateProjectionMatrix();
-      trails.forEach(function (t) { t.update(state.time, camera); });
-      crowd = 88; score = Math.max(score, 12480); combo = 4;
+      startPass(pass);
+      this.simulate(seconds, 'autopilot');
+      EW.clearFeedback();
       EW.updateHud(hudView(), 0.016);
+      shotFreeze = true;
+      return this.snapshot();
+    },
+    /* Deterministic screenshot poses, all from real simulated flight. */
+    shotCover: function () {
+      /* Cover: live fifth pass from the front quarter, low over the bay.
+         All five aircraft bank across the frame with five soft coloured
+         ribbons trailing behind them, shore town and blue dusk sea below,
+         Conductor hand open over the analog six-pack. */
+      this.stagePass(4, 5.2);
+      this.frameFormation(50, -34, 14, 8, 6, -8, 58);
+      EW.updateHud(hudView(), 0.016);
+      shotFreeze = true;
       return this.snapshot();
     },
     shotCockpit: function () {
+      /* Cockpit: red Echo ahead-left in the canopy, gold ring and runway
+         ahead, lit analog panel and six-pack below. */
       generateDemoShow(2, 40);
       mode = 'championship'; passCount = 5; passDuration = 40;
       recordings = recordings.slice(0, 1);
       conductor.reset(); conductorView = null;
       startPass(1);
-      this.simulate(2.7, 'autopilot');
+      this.simulate(1.5, 'autopilot');
       if (conductorView && conductorView.phase === 'offer') {
         var bestIdx = 0;
         conductorView.offers.forEach(function (o, oi) {
           if (o.fit > conductorView.offers[bestIdx].fit) bestIdx = oi;
         });
         conductor.accept(bestIdx, state, conductorCtx);
-        this.simulate(0.9, 'autopilot');
+        this.simulate(0.55, 'autopilot');
       }
-      /* Drop back a touch so the red Echo sits ahead-left in the canopy. */
       var axesC = EW.flightAxes(state.quat);
-      state.pos.addScaledVector(axesC.fwd, -21).addScaledVector(axesC.right, 4);
+      state.pos.addScaledVector(axesC.fwd, -30).addScaledVector(axesC.right, 6).add(new THREE.Vector3(0, -4, 0));
       planes[passIndex].root.position.copy(state.pos);
       this.simulate(0.05, 'autopilot');
       cameraMode = 'cockpit';
+      trails[passIndex].setVisible(false);
+      slotMarker.visible = false;
+      corridorRings.forEach(function (r) { r.visible = false; });
+      planes[passIndex].pilot.group.visible = false;
+      planes[passIndex].cockpit.canopy.visible = false;
       updateCamera(0.5, state.pos, state.quat, 'cockpit', false);
+      trails.forEach(function (t) { t.update(state.time, camera); });
       EW.drawCockpitPanel(planes[passIndex].cockpit.panelTex, state, syncNow);
+      EW.clearFeedback();
       EW.updateHud(hudView(), 0.016);
+      shotFreeze = true;
       return this.snapshot();
     },
     shotFinale: function () {
+      /* Grand finale replay from the front quarter: the whole squadron
+         large against the shore town, five ribbons sweeping behind,
+         replay director bar and live gauges below. */
       generateDemoShow(5, 40);
       startFinale(false);
       replay.director = false; replay.cam = 'overview'; replay.playing = false;
-      seekReplay(6.2);
-      var focus = echoSamples[2];
-      camPos.copy(focus.pos).add(new THREE.Vector3(27, 13, 46));
-      camLook.copy(focus.pos).add(new THREE.Vector3(0, -4, 0));
-      camera.position.copy(camPos); camera.lookAt(camLook);
-      camera.fov = 62; camera.updateProjectionMatrix();
-      trails.forEach(function (t) { t.update(replay.t, camera); });
+      seekReplay(6.4);
+      this.frameReplay(-38, 40, -20, -6, 8, 4, 58);
       launchConfetti();
+      EW.clearFeedback();
+      updateFinaleHud(echoSamples[2], 2, 0.016);
+      updateReplayBar();
+      shotFreeze = true;
+      return this.snapshot();
+    },
+    shotConductor: function () {
+      /* Decision depth in action: rear-quarter chase on the live fifth
+         pass, three Conductor calls priced from fuel, smoke, sync and
+         judges on the HUD, ribbons curving away over the town. */
+      this.stagePass(4, 6.1);
+      this.frameFormation(44, 36, 16, 22, -4, -14, 58);
+      EW.updateHud(hudView(), 0.016);
+      shotFreeze = true;
       return this.snapshot();
     },
     shotWorkshop: function () {

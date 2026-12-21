@@ -13,8 +13,8 @@
   EW.SUNSET = {
     dir: new THREE.Vector3(0.58, 0.235, 0.78).normalize(),
     sunColor: 0xff9a4d,
-    fogColor: 0xa8745e,
-    hemiSky: 0x7d74b8,
+    fogColor: 0xb08a72,
+    hemiSky: 0x8a94b8,
     hemiGround: 0x5a4030
   };
 
@@ -82,11 +82,11 @@
         'void main() {',
         '  vec3 d = normalize(vDir);',
         '  float h = clamp(d.y, -0.08, 1.0);',
-        '  vec3 zenith = vec3(0.16, 0.20, 0.42);',
-        '  vec3 upper  = vec3(0.36, 0.30, 0.55);',
-        '  vec3 mauve  = vec3(0.72, 0.42, 0.48);',
-        '  vec3 peach  = vec3(0.98, 0.62, 0.38);',
-        '  vec3 amber  = vec3(1.00, 0.55, 0.22);',
+        '  vec3 zenith = vec3(0.24, 0.32, 0.47);',
+        '  vec3 upper  = vec3(0.44, 0.44, 0.54);',
+        '  vec3 mauve  = vec3(0.62, 0.50, 0.46);',
+        '  vec3 peach  = vec3(0.92, 0.62, 0.40);',
+        '  vec3 amber  = vec3(0.95, 0.55, 0.26);',
         '  vec3 col = mix(amber, peach, smoothstep(0.0, 0.10, h));',
         '  col = mix(col, mauve, smoothstep(0.08, 0.26, h));',
         '  col = mix(col, upper, smoothstep(0.24, 0.52, h));',
@@ -95,13 +95,13 @@
         '  float azim = max(dot(normalize(vec3(d.x, 0.0, d.z)),',
         '                       normalize(vec3(uSunDir.x, 0.0, uSunDir.z))), 0.0);',
         '  float horizonBand = exp(-max(h, 0.0) * 7.5);',
-        '  col += vec3(0.55, 0.22, 0.02) * pow(azim, 3.0) * horizonBand;',
-        '  col += vec3(0.85, 0.38, 0.10) * pow(sunAmt, 14.0) * 0.55;',
-        '  col += vec3(1.00, 0.55, 0.18) * pow(sunAmt, 90.0) * 0.85;',
+        '  col += vec3(0.30, 0.13, 0.02) * pow(azim, 3.0) * horizonBand;',
+        '  col += vec3(0.70, 0.32, 0.09) * pow(sunAmt, 14.0) * 0.45;',
+        '  col += vec3(0.95, 0.52, 0.18) * pow(sunAmt, 90.0) * 0.45;',
         '  float disc = smoothstep(0.9993, 0.9997, sunAmt);',
         '  col = mix(col, vec3(1.0, 0.82, 0.55), disc);',
         '  float away = pow(1.0 - azim, 2.0) * horizonBand;',
-        '  col = mix(col, vec3(0.45, 0.36, 0.52), away * 0.45);',
+        '  col = mix(col, vec3(0.42, 0.40, 0.50), away * 0.40);',
         '  gl_FragColor = vec4(col, 1.0);',
         '}'
       ].join('\n')
@@ -120,9 +120,9 @@
     /* Dusk-muted land: warm wet sand, olive meadow, deep pine forest and
        grey-brown rock — saturation pulled down so the low sun does the
        colouring instead of the albedo. */
-    var sand = new THREE.Color(0xc2a173), grass = new THREE.Color(0x3d5c33),
-        meadow = new THREE.Color(0x55683a), forest = new THREE.Color(0x243d28),
-        rock = new THREE.Color(0x5d5248), seabed = new THREE.Color(0x77664e),
+    var sand = new THREE.Color(0xb89a6e), grass = new THREE.Color(0x35522e),
+        meadow = new THREE.Color(0x4c6034), forest = new THREE.Color(0x1f3824),
+        rock = new THREE.Color(0x554a40), seabed = new THREE.Color(0x6e5c46),
         plaza = new THREE.Color(0x7d7264), col = new THREE.Color();
     for (var i = 0; i < pos.count; i++) {
       var x = pos.getX(i), z = pos.getZ(i), h = EW.terrainHeight(x, z);
@@ -206,8 +206,8 @@
         '  col = mix(col, skyRefl, clamp(fres * 0.85, 0.0, 0.72));',
         '  vec3 refl = reflect(-viewDir, n);',
         '  float spec = max(dot(refl, uSunDir), 0.0);',
-        '  float glitter = pow(spec, 180.0) * 3.6 + pow(spec, 36.0) * 1.45;',
-        '  float sparkle = 0.45 + 1.25 * vnoise(p * 1.4 + vec2(uTime * 1.7, -uTime * 1.3));',
+        '  float glitter = pow(spec, 180.0) * 1.7 + pow(spec, 36.0) * 0.72;',
+        '  float sparkle = 0.82 + 0.36 * vnoise(p * 0.55 + vec2(uTime * 0.9, -uTime * 0.7));',
         '  col += vec3(1.0, 0.52, 0.16) * glitter * sparkle;',
         '  float sheen = pow(spec, 7.0) * 0.34;',
         '  col += vec3(0.95, 0.45, 0.14) * sheen * (0.6 + 0.4 * hC);',
@@ -231,14 +231,43 @@
     var rand = EW.seededRandom(777);
     var count = 340;
     var bodyGeo = new THREE.BoxGeometry(1, 1, 1);
-    var bodyMat = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0 });
+    /* Facade texture: window grid with shutters, balcony shadows and a
+       few windows already lit for the evening, multiplied by each
+       building's plaster tint so no two blocks read as plain boxes. */
+    var facade = textTexture(function (ctx, w, h) {
+      ctx.fillStyle = '#e8dcc8'; ctx.fillRect(0, 0, w, h);
+      var frand = EW.seededRandom(31);
+      for (var fy = 0; fy < 8; fy++) {
+        ctx.fillStyle = 'rgba(90,64,44,.35)';
+        ctx.fillRect(0, fy * 32 + 28, w, 3);
+        for (var fx = 0; fx < 6; fx++) {
+          var wx = fx * 42 + 10, wy = fy * 32 + 7;
+          var lit = frand() < 0.22;
+          ctx.fillStyle = lit ? '#ffb35c' : '#2c3542';
+          ctx.fillRect(wx, wy, 20, 17);
+          ctx.fillStyle = 'rgba(255,240,220,.55)';
+          ctx.fillRect(wx, wy, 20, 3);
+          ctx.fillStyle = 'rgba(70,50,36,.8)';
+          ctx.fillRect(wx - 5, wy, 4, 17); ctx.fillRect(wx + 21, wy, 4, 17);
+          ctx.fillRect(wx - 3, wy + 18, 26, 3);
+        }
+      }
+    }, 256, 256);
+    facade.texture.wrapS = facade.texture.wrapT = THREE.RepeatWrapping;
+    var bodyMat = new THREE.MeshStandardMaterial({
+      map: facade.texture, roughness: 0.85, metalness: 0 });
     var bodies = new THREE.InstancedMesh(bodyGeo, bodyMat, count);
+    /* Rooftop plant: water tanks, lift houses and AC boxes on the taller
+       blocks, so rooflines break up against the sunset. */
+    var roofUnits = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshStandardMaterial({ roughness: 0.9 }), count);
+    var roofUnitCount = 0;
     var roofGeo = new THREE.ConeGeometry(0.72, 0.5, 4);
     var roofs = new THREE.InstancedMesh(roofGeo, new THREE.MeshStandardMaterial({ roughness: 0.9 }), count);
     /* Warm concrete, sandstone and weathered plaster under terracotta and
        slate roofs — a coastal town at dusk, not pastel toy blocks. */
-    var palette = [0xbfae94, 0xb39d80, 0xa8977e, 0xbca58e, 0xab987e, 0x9d8c76, 0xb5a189];
-    var roofPalette = [0x8a4230, 0x7a3828, 0x4e5158, 0x96492f, 0x5f4034];
+    var palette = [0xa88f6e, 0x9a7c5c, 0xb59a78, 0x8f7460, 0xa58a6a, 0x97805f, 0xad9373];
+    var roofPalette = [0x6e3426, 0x5e2e22, 0x3e4248, 0x7a3c28, 0x4c3428];
     var windowPts = [];
     var m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(),
         v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
@@ -257,6 +286,14 @@
       v.set(x, h + tall + 2.5, z); sc.set(w, 7 + rand() * 5, d);
       m.compose(v, q, sc); roofs.setMatrixAt(placed, m);
       roofs.setColorAt(placed, col.setHex(roofPalette[(rand() * roofPalette.length) | 0]));
+      if (tall > 30 && roofUnitCount < count) {
+        v.set(x + (rand() - 0.5) * w * 0.4, h + tall + 6.5, z + (rand() - 0.5) * d * 0.4);
+        sc.set(5 + rand() * 6, 4 + rand() * 4, 5 + rand() * 6);
+        m.compose(v, q, sc); roofUnits.setMatrixAt(roofUnitCount, m);
+        roofUnits.setColorAt(roofUnitCount,
+          col.setHex(palette[(rand() * palette.length) | 0]));
+        roofUnitCount++;
+      }
       /* Windows switching on for the evening: warm points scattered over
          the sea-facing and side facades of each block. */
       var litCount = 3 + (rand() * 7 | 0);
@@ -271,8 +308,35 @@
       placed++;
     }
     bodies.count = roofs.count = placed;
+    roofUnits.count = roofUnitCount;
     bodies.castShadow = bodies.receiveShadow = true;
-    scene.add(bodies); scene.add(roofs);
+    scene.add(bodies); scene.add(roofs); scene.add(roofUnits);
+    /* Shore road following the coast curve, with a lit centre line, plus
+       cross streets climbing into the town grid. */
+    var roadMat = standard(0x35302c, 0.95);
+    var lineMat = new THREE.MeshBasicMaterial({ color: 0xd8c49a });
+    for (var rx = -760; rx < 760; rx += 40) {
+      var rz = 150 + Math.sin(rx * 0.004) * 55 + Math.sin(rx * 0.011 + 2) * 22 - 30;
+      var seg = new THREE.Mesh(new THREE.PlaneGeometry(42, 13), roadMat);
+      seg.rotation.x = -Math.PI / 2;
+      seg.rotation.z = Math.atan2(
+        (150 + Math.sin((rx + 40) * 0.004) * 55 + Math.sin((rx + 40) * 0.011 + 2) * 22) -
+        (150 + Math.sin(rx * 0.004) * 55 + Math.sin(rx * 0.011 + 2) * 22), 40);
+      seg.position.set(rx + 20, EW.terrainHeight(rx + 20, rz) + 0.35, rz);
+      seg.receiveShadow = true;
+      scene.add(seg);
+      var dash = new THREE.Mesh(new THREE.PlaneGeometry(9, 0.9), lineMat);
+      dash.rotation.copy(seg.rotation);
+      dash.position.copy(seg.position); dash.position.y += 0.08;
+      scene.add(dash);
+    }
+    [-520, -360, 360, 520, 660].forEach(function (sx) {
+      var street = new THREE.Mesh(new THREE.PlaneGeometry(12, 300), roadMat);
+      street.rotation.x = -Math.PI / 2;
+      street.position.set(sx, EW.terrainHeight(sx, -20) + 0.4, -20);
+      street.receiveShadow = true;
+      scene.add(street);
+    });
     var winGeo = new THREE.BufferGeometry();
     winGeo.setAttribute('position', new THREE.Float32BufferAttribute(windowPts, 3));
     var windows = new THREE.Points(winGeo, new THREE.PointsMaterial({
@@ -591,7 +655,7 @@
       band.rotation.x = Math.PI / 2; band.position.y = -1; bal.add(band);
       var basket = new THREE.Mesh(new THREE.BoxGeometry(5, 4.4, 5), standard(0x9a6b3f, 0.9));
       basket.position.y = -20; bal.add(basket);
-      bal.position.set(-480 + i * 235 + rand() * 60, 205 + rand() * 90, -180 + rand() * 420);
+      bal.position.set(-480 + i * 235 + rand() * 60, 325 + rand() * 90, -180 + rand() * 420);
       scene.add(bal);
       balloons.push({ g: bal, phase: rand() * 6.28, baseY: bal.position.y });
     }
@@ -599,25 +663,27 @@
        cartoon white. Each band stacks a dusky mauve belly under a thinner
        peach-lit top skin, so the low sun rims the upper edge. Higher
        bands run pinker, lower bands deeper violet-grey. */
-    var cloudBodies = [0x3d3247, 0x463a52, 0x4e3d50, 0x352e42];
-    var cloudTops = [0xb87a5e, 0xc0825e, 0xa06a54, 0x8a5c4e];
+    var cloudBodies = [0x3d3542, 0x463c48, 0x4c3f46, 0x352f3c];
+    var cloudTops = [0xb07a58, 0xb8805c, 0x9c6c50, 0x86604c];
     var clouds = [];
     for (var c = 0; c < 26; c++) {
       var cloud = new THREE.Group();
       var band = c % 4;
       var bodyMat = new THREE.MeshBasicMaterial({
-        color: cloudBodies[band], transparent: true, opacity: 0.95, fog: false });
+        color: cloudBodies[band], transparent: true, opacity: 0.84, fog: false });
+      bodyMat.toneMapped = false;
       var topMat = new THREE.MeshBasicMaterial({
-        color: cloudTops[band], transparent: true, opacity: 0.42, fog: false });
-      var puffs = 4 + (rand() * 4 | 0);
+        color: cloudTops[band], transparent: true, opacity: 0.34, fog: false });
+      topMat.toneMapped = false;
+      var puffs = 5 + (rand() * 4 | 0);
       for (var p = 0; p < puffs; p++) {
         var puffR = 16 + rand() * 20;
         var puff = new THREE.Mesh(new THREE.SphereGeometry(puffR, 12, 9), bodyMat);
-        puff.scale.set(2.6, 0.22, 1);
-        puff.position.set((p - puffs / 2) * 30 + rand() * 10, rand() * 4, rand() * 22 - 11);
+        puff.scale.set(3.6, 0.15, 1.35);
+        puff.position.set((p - puffs / 2) * 34 + rand() * 10, rand() * 3, rand() * 22 - 11);
         cloud.add(puff);
         var rimPuff = new THREE.Mesh(new THREE.SphereGeometry(puffR * 0.5, 12, 9), topMat);
-        rimPuff.scale.set(2.6, 0.12, 0.8);
+        rimPuff.scale.set(3.6, 0.09, 1.0);
         rimPuff.position.set(puff.position.x + 13, puff.position.y + puffR * 0.24, puff.position.z + 9);
         cloud.add(rimPuff);
       }
@@ -660,13 +726,13 @@
     var rings = [];
     EW.COURSE_RINGS.forEach(function (r, i) {
       var next = EW.COURSE_RINGS[(i + 1) % EW.COURSE_RINGS.length];
-      var ring = new THREE.Mesh(new THREE.TorusGeometry(15, 0.95, 10, 36),
-        new THREE.MeshStandardMaterial({ color: 0xb87a26, emissive: 0x7a4a10, roughness: 0.35, metalness: 0.4, transparent: true, opacity: 0.94 }));
+      var ring = new THREE.Mesh(new THREE.TorusGeometry(15, 1.45, 10, 36),
+        new THREE.MeshStandardMaterial({ color: 0xc98a2e, emissive: 0x6a3f0c, roughness: 0.35, metalness: 0.4, transparent: true, opacity: 0.97 }));
       ring.position.set(r.x, r.y, r.z);
       ring.lookAt(next.x, next.y, next.z);
       scene.add(ring);
-      var inner = new THREE.Mesh(new THREE.TorusGeometry(11.8, 0.35, 8, 32),
-        new THREE.MeshBasicMaterial({ color: 0xffe2b0, transparent: true, opacity: 0.9 }));
+      var inner = new THREE.Mesh(new THREE.TorusGeometry(11.8, 0.5, 8, 32),
+        new THREE.MeshBasicMaterial({ color: 0xd99434, transparent: true, opacity: 0.9 }));
       inner.position.copy(ring.position); inner.quaternion.copy(ring.quaternion);
       scene.add(inner);
       rings.push({ mesh: ring, inner: inner, pos: ring.position.clone(), index: i });
@@ -704,7 +770,7 @@
       var pivot = new THREE.Group();
       pivot.position.set(p[0], 16, p[1]);
       var beam = new THREE.Mesh(new THREE.ConeGeometry(11, 340, 14, 1, true),
-        new THREE.MeshBasicMaterial({ color: 0xe8d9b8, transparent: true, opacity: 0.032,
+        new THREE.MeshBasicMaterial({ color: 0xe8d9b8, transparent: true, opacity: 0.016,
           blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
       beam.position.y = 170;
       pivot.add(beam);

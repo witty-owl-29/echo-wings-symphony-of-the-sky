@@ -14,19 +14,25 @@
   /* The five squadron passes: each pass adds one Echo in a new colour. */
   /* Muted dusk-metallic paint + smoke: distinct at thumbnail size, but every
      hue is greyed toward the sunset light — no neon, no cartoon saturation. */
+  /* V3: paint deepened and smoke lifted to brick / slate-blue / amber /
+     muted teal / warm white so five ribbons read apart at thumbnail size
+     while every hue stays a realistic dusk colour, never neon. */
   EW.PASSES = [
-    { name: 'CRIMSON', color: 0x8e2f38, css: '#9a4048', smoke: 0x9a4a50, lane: -28, reg: 'EW-01' },
-    { name: 'AZURE',   color: 0x33597e, css: '#46688c', smoke: 0x4a6d8c, lane: -14, reg: 'EW-02' },
-    { name: 'GOLD',    color: 0xa87c34, css: '#b28a44', smoke: 0xb08a4c, lane: 0,   reg: 'EW-03' },
-    { name: 'EMERALD', color: 0x2e5f4c, css: '#3d6f5a', smoke: 0x466f5c, lane: 14,  reg: 'EW-04' },
-    { name: 'VIOLET',  color: 0x55486e, css: '#665a7e', smoke: 0x685c7e, lane: 28,  reg: 'EW-05' }
+    { name: 'CRIMSON', color: 0xa8323c, css: '#b04048', smoke: 0xa03a30, lane: -28, reg: 'EW-01' },
+    { name: 'AZURE',   color: 0x2f5d8a, css: '#3f6d9a', smoke: 0x3d618c, lane: -14, reg: 'EW-02' },
+    { name: 'GOLD',    color: 0xc08a2e, css: '#c99840', smoke: 0xb9822e, lane: 0,   reg: 'EW-03' },
+    { name: 'EMERALD', color: 0x2e6b4f, css: '#3d7a5c', smoke: 0x2e6b57, lane: 14,  reg: 'EW-04' },
+    { name: 'VIOLET',  color: 0x6a5a7e, css: '#7a6a8e', smoke: 0xe8d8b8, lane: 28,  reg: 'EW-05' }
   ];
 
+  /* Index order matches the five passes (recorded colour index = pass),
+     then free-flight extras. Deep dusk hues: real airshow smoke is vivid,
+     so these stay saturated enough to read as five separate ribbons. */
   EW.SMOKE_COLORS = [
-    { name: 'Crimson', hex: 0x9a4a50 }, { name: 'Dusk blue', hex: 0x4a6d8c },
-    { name: 'Golden', hex: 0xb08a4c }, { name: 'Emerald', hex: 0x466f5c },
-    { name: 'Violet', hex: 0x685c7e }, { name: 'Warm white', hex: 0xe8dcc8 },
-    { name: 'Sunset', hex: 0xb4703f }, { name: 'Slate teal', hex: 0x56707a }
+    { name: 'Brick red', hex: 0xa03a30 }, { name: 'Slate blue', hex: 0x3d618c },
+    { name: 'Amber', hex: 0xb9822e }, { name: 'Deep teal', hex: 0x2e6b57 },
+    { name: 'Warm white', hex: 0xe8d8b8 }, { name: 'Dusty violet', hex: 0x6a5a7e },
+    { name: 'Sunset', hex: 0xb4703f }, { name: 'Dusty rose', hex: 0xa86a72 }
   ];
 
   EW.UPGRADES = [

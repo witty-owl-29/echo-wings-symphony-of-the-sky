@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var EW = window.EW;
-  var MAX_POINTS = 1100, LIFE = 15;
+  var MAX_POINTS = 1400, LIFE = 18;
 
   EW.createSmokeTrail = function (scene, colorHex) {
     var points = [];           /* {pos, birth, color} newest last */
@@ -15,29 +15,55 @@
       var a = i * 2;
       indices.set([a, a + 1, a + 2, a + 1, a + 3, a + 2], i * 6);
     }
+    var alphas = new Float32Array(MAX_POINTS * 2);
+    var edges = new Float32Array(MAX_POINTS * 2);
+    for (var e = 0; e < MAX_POINTS; e++) { edges[e * 2] = -1; edges[e * 2 + 1] = 1; }
     var geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.setAttribute('aAlpha', new THREE.BufferAttribute(alphas, 1));
+    geo.setAttribute('aEdge', new THREE.BufferAttribute(edges, 1));
     geo.setIndex(new THREE.BufferAttribute(indices, 1));
-    var mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-      vertexColors: true, transparent: true, opacity: 0.9,
-      side: THREE.DoubleSide, depthWrite: false
-    }));
+    /* Soft smoke shader: dense coloured core, feathered edges, alpha that
+       dissolves with age — real display smoke, not a solid plastic strip. */
+    var smokeMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+      vertexShader: [
+        'attribute float aAlpha; attribute float aEdge;',
+        'varying vec3 vColor; varying float vAlpha; varying float vEdge;',
+        'void main() {',
+        '  vColor = color; vAlpha = aAlpha; vEdge = aEdge;',
+        '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'varying vec3 vColor; varying float vAlpha; varying float vEdge;',
+        'void main() {',
+        '  float feather = 1.0 - smoothstep(0.25, 1.0, abs(vEdge));',
+        '  float core = 0.55 + 0.45 * feather;',
+        '  gl_FragColor = vec4(vColor, vAlpha * core * feather);',
+        '  #include <tonemapping_fragment>',
+        '  #include <encodings_fragment>',
+        '}'
+      ].join('\n'),
+      vertexColors: true
+    });
+    var mesh = new THREE.Mesh(geo, smokeMat);
     mesh.frustumCulled = false;
     mesh.renderOrder = 5;
     scene.add(mesh);
-    var baseColor = new THREE.Color(colorHex);
+    var baseColor = new THREE.Color(colorHex).convertSRGBToLinear();
     /* Old smoke dissolves into warm dusk haze, not daytime sky blue. */
-    var skyFade = new THREE.Color(0xa87a72);
+    var skyFade = new THREE.Color(0xa87a72).convertSRGBToLinear();
     var lastEmit = null;
     var dir = new THREE.Vector3(), side = new THREE.Vector3(), camDir = new THREE.Vector3(), tmpC = new THREE.Color();
 
     return {
-      setColor: function (hex) { baseColor.setHex(hex); },
+      setColor: function (hex) { baseColor.setHex(hex).convertSRGBToLinear(); },
       clear: function () { points.length = 0; lastEmit = null; geo.setDrawRange(0, 0); },
       /* Emit if the aircraft has travelled far enough since the last puff. */
       emit: function (pos, now, force) {
-        if (!force && lastEmit && lastEmit.distanceToSquared(pos) < 7.3) return;
+        if (!force && lastEmit && lastEmit.distanceToSquared(pos) < 3.1) return;
         points.push({ pos: pos.clone(), birth: now, color: baseColor.clone() });
         if (points.length > MAX_POINTS) points.shift();
         lastEmit = pos.clone();
@@ -51,13 +77,14 @@
           if (upToTime - s.t > LIFE) continue;
           if (!s.smoke) { lastEmit = null; continue; }
           var p = new THREE.Vector3(s.x, s.y - 0.4, s.z);
-          if (lastEmit && lastEmit.distanceToSquared(p) < 7.3) continue;
-          points.push({ pos: p, birth: s.t, color: new THREE.Color(EW.SMOKE_COLORS[s.colorIdx || 0].hex) });
+          if (lastEmit && lastEmit.distanceToSquared(p) < 3.1) continue;
+          points.push({ pos: p, birth: s.t, color: new THREE.Color(EW.SMOKE_COLORS[s.colorIdx || 0].hex).convertSRGBToLinear() });
           lastEmit = p.clone();
         }
         while (points.length > MAX_POINTS) points.shift();
       },
       pointCount: function () { return points.length; },
+      setVisible: function (v) { mesh.visible = v; },
       update: function (now, camera) {
         while (points.length && now - points[0].birth > LIFE) points.shift();
         var n = points.length;
@@ -70,20 +97,26 @@
           side.crossVectors(dir, camDir);
           if (side.lengthSq() < 0.001) side.set(0, 1, 0); else side.normalize();
           var age = now - p.birth;
-          var width = 0.72 + age * 0.27;
+          /* Thick ribbon from birth: a bold core that billows with age so
+             the five coloured lines read across the whole frame. */
+          var width = Math.min(1.2 + age * 0.58, 6.2);
           var drift = age * age * 0.06;
           var cx = p.pos.x + drift * 0.7, cy = p.pos.y + age * 0.55, cz = p.pos.z + drift * 0.35;
           var o = i * 6;
           positions[o] = cx - side.x * width; positions[o + 1] = cy - side.y * width; positions[o + 2] = cz - side.z * width;
           positions[o + 3] = cx + side.x * width; positions[o + 4] = cy + side.y * width; positions[o + 5] = cz + side.z * width;
           var fade = Math.pow(1 - age / LIFE, 0.75);
-          tmpC.copy(p.color).lerp(skyFade, (1 - fade) * 0.28);
+          tmpC.copy(p.color).lerp(skyFade, (1 - fade) * 0.22);
           /* Bright core colour early, soft atmospheric fade late. */
           colors[o] = tmpC.r; colors[o + 1] = tmpC.g; colors[o + 2] = tmpC.b;
           colors[o + 3] = tmpC.r; colors[o + 4] = tmpC.g; colors[o + 5] = tmpC.b;
+          /* Alpha: quick bloom at the nozzle, long dissolve behind. */
+          var alpha = Math.min(age / 0.3, 1) * Math.pow(1 - age / LIFE, 0.55);
+          alphas[i * 2] = alpha; alphas[i * 2 + 1] = alpha;
         }
         geo.attributes.position.needsUpdate = true;
         geo.attributes.color.needsUpdate = true;
+        geo.attributes.aAlpha.needsUpdate = true;
         geo.setDrawRange(0, (n - 1) * 6);
       }
     };

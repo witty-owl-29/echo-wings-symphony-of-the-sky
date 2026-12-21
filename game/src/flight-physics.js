@@ -99,7 +99,10 @@
     var lift = 9.81 * clamp(state.airspeed / 62, 0, 1.04) * pull * (state.stalled ? 0.45 : 1);
     accel.addScaledVector(up, lift);
     accel.y -= 9.81;
-    var dragK = 0.0052 + Math.abs(state.angleOfAttack) * 0.012;
+    /* Parasite + induced drag: pulling G bleeds energy, so a loop entered
+       slow really does run out of speed over the top. */
+    var dragK = 0.0052 + Math.abs(state.angleOfAttack) * 0.012 +
+      Math.max(0, pull - 1) * 0.0045;
     accel.addScaledVector(state.vel, -dragK * state.airspeed);
     /* Sea-breeze wind with slow gusts. */
     windVec.set(Math.sin(state.time * 0.13) * 2.2 + 1.6, Math.sin(state.time * 0.4) * 0.5,

@@ -43,12 +43,16 @@ pricing and payout all read the same simulated state the instruments show.
   gameplay, combo ×1–×5, crowd excitement with confetti
 - Azure Bay at sunset: amber-to-dusky-violet sky shader with a low sun,
   deep blue dusk sea with a gold sun-glitter path and breathing foam line,
-  olive coastal hills, warm concrete city with lit windows, floodlit
+  olive coastal hills, warm concrete city with windowed facades, balconies, rooftop plant,
+  shore road and lit windows, floodlit
   airshow stadium with crowd + live LED scoreboard, runway edge lights,
   hangars, control tower, suspension bridge, balloons, boats, lighthouse
-- SWIFT S1 aerobatic aircraft with pivoted control surfaces, bubble canopy,
+- SWIFT S1 aerobatic aircraft: slim elliptical fuselage, panel lines,
+  formation lights, pivoted control surfaces, bubble canopy,
   animated pilot (blinking, head tracking the formation, hands on the stick)
-- Full instruments, all derived from the simulated state: airspeed,
+- Real analog six-pack (airspeed with colour arcs, altimeter, attitude,
+  heading compass, vertical speed, RPM with redline) plus full digital
+  instruments, all derived from the simulated state: airspeed,
   altimeter, VSI, artificial horizon, heading, G-force, RPM, throttle, smoke,
   fuel + fuel flow + endurance, angle of attack, stall margin, wind
   speed/direction, engine temperature, boost heat, slip, damage, next-ring
