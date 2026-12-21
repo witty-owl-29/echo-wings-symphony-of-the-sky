@@ -1328,7 +1328,8 @@
     shotFreeze = false;
     mode = passes >= 5 ? 'championship' : 'quick';
     passCount = passes; passDuration = seconds;
-    recordings = []; score = 0; combo = 1; crowd = 40; maneuverLog = [];
+    recordings = []; score = 0; combo = 1; comboTimer = 0; crowd = 40; maneuverLog = [];
+    lastManeuverId = null; sameCount = 0; ringIndex = 0; ringCooldown = 0;
     judges.reset(); conductor.reset(); conductorView = null; syncHistory = [];
     hero.root.visible = false;
     menuEl.classList.add('hidden');
