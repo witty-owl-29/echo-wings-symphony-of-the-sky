@@ -1581,7 +1581,11 @@
       startFinale(false);
       replay.director = false; replay.cam = 'overview'; replay.playing = false;
       seekReplay(6.4);
-      this.frameReplay(-38, 40, -20, -6, 8, 4, 58);
+      /* Camera ahead-right and slightly above the formation, looking
+         down past it: all five aircraft large on the diagonal with the
+         shore town, stadium crowd, runway and dusk sea below them
+         instead of empty sky. */
+      this.frameReplay(-36, 36, 6, -4, 2, -14, 56);
       launchConfetti();
       EW.clearFeedback();
       updateFinaleHud(echoSamples[2], 2, 0.016);

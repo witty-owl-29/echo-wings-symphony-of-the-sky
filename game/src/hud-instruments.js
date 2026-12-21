@@ -327,9 +327,9 @@
         ins.enduranceMin.toFixed(1) + ' min';
       els['hud-damage'].textContent = Math.round(ins.damage) + '%';
       els['hud-damage'].style.color = ins.damage > 45 ? '#e86a5a' : '#ffffff';
-      els['hud-micro'].textContent = 'SLIP ' + ins.slip.toFixed(1) + ' m/s · ECHO GAP ' +
-        (ins.echoGap === null ? 'SOLO' : Math.round(ins.echoGap) + ' m') +
-        ' · SYNC TREND ' + (ins.syncTrend > 0.4 ? '▲ rising' :
+      els['hud-micro'].textContent = 'SLIP ' + ins.slip.toFixed(1) + 'm/s · GAP ' +
+        (ins.echoGap === null ? 'SOLO' : Math.round(ins.echoGap) + 'm') +
+        ' · SYNC ' + (ins.syncTrend > 0.4 ? '▲ rising' :
           ins.syncTrend < -0.4 ? '▼ falling' : '■ steady');
     }
     renderConductor(view.conductor);
