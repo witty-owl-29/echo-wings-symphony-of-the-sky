@@ -162,13 +162,30 @@
   /* The 3D cockpit panel: six round gauges drawn from live state. */
   EW.drawCockpitPanel = function (panelTex, state, sync) {
     var ctx = panelTex.ctx, w = 512, h = 256;
-    ctx.fillStyle = '#241c2c'; ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#e8a37e'; ctx.font = '900 25px Arial'; ctx.textAlign = 'center';
+    /* Brushed dark-metal dashboard with amber backlighting, like a real
+       aerobatic panel at dusk — no cartoon purple anywhere. */
+    var metal = ctx.createLinearGradient(0, 0, 0, h);
+    metal.addColorStop(0, '#2b2e30'); metal.addColorStop(0.5, '#1d1f21');
+    metal.addColorStop(1, '#141618');
+    ctx.fillStyle = metal; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(232,213,186,0.10)'; ctx.lineWidth = 1;
+    for (var ly = 6; ly < h; ly += 7) {
+      ctx.beginPath(); ctx.moveTo(0, ly); ctx.lineTo(w, ly); ctx.stroke();
+    }
+    ctx.strokeStyle = '#8a6a42'; ctx.lineWidth = 3;
+    ctx.strokeRect(5, 5, w - 10, h - 10);
+    ctx.fillStyle = '#c8b490';
+    [[16, 16], [w - 16, 16], [16, h - 16], [w - 16, h - 16]].forEach(function (rivet) {
+      ctx.beginPath(); ctx.arc(rivet[0], rivet[1], 4, 0, 6.29); ctx.fill();
+    });
+    ctx.fillStyle = '#e0a458'; ctx.font = '900 25px Arial'; ctx.textAlign = 'center';
     ctx.fillText('SWIFT S1 · ECHO WINGS', w / 2, 34);
     function gauge(cx, cy, r, frac, label, value, color) {
       ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.29);
-      ctx.fillStyle = '#17121f'; ctx.fill();
-      ctx.strokeStyle = '#6d5a4a'; ctx.lineWidth = 4; ctx.stroke();
+      ctx.fillStyle = '#0f1113'; ctx.fill();
+      ctx.strokeStyle = '#9a7a4e'; ctx.lineWidth = 4; ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, r - 5, 0, 6.29);
+      ctx.strokeStyle = 'rgba(224,164,88,0.35)'; ctx.lineWidth = 1.6; ctx.stroke();
       for (var i = 0; i <= 10; i++) {
         var a = Math.PI * 0.75 + i / 10 * Math.PI * 1.5;
         ctx.strokeStyle = '#e8d5ba'; ctx.lineWidth = 2.4;
@@ -181,29 +198,29 @@
       ctx.strokeStyle = color; ctx.lineWidth = 5; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(cx, cy);
       ctx.lineTo(cx + Math.cos(na) * (r - 13), cy + Math.sin(na) * (r - 13)); ctx.stroke();
-      ctx.fillStyle = '#ffffff'; ctx.font = '900 21px Arial';
+      ctx.fillStyle = '#f2e4c8'; ctx.font = '900 21px Arial';
       ctx.fillText(value, cx, cy + r * 0.52);
-      ctx.fillStyle = '#c9a888'; ctx.font = '800 15px Arial';
+      ctx.fillStyle = '#d8a860'; ctx.font = '800 15px Arial';
       ctx.fillText(label, cx, cy + r + 19);
     }
-    gauge(82, 118, 58, state.airspeed * 3.6 / 420, 'KM/H', Math.round(state.airspeed * 3.6), '#ffc37a');
-    gauge(206, 118, 58, state.altitude / 500, 'ALT M', Math.round(state.altitude), '#7fa8b0');
-    gauge(330, 118, 58, (state.headingDeg % 360) / 360, 'HEADING', Math.round(state.headingDeg) + '°', '#5a9a72');
-    gauge(448, 104, 46, state.rpm / 3000, 'RPM', Math.round(state.rpm), '#c23a4a');
+    gauge(82, 118, 58, state.airspeed * 3.6 / 420, 'KM/H', Math.round(state.airspeed * 3.6), '#e8a83e');
+    gauge(206, 118, 58, state.altitude / 500, 'ALT M', Math.round(state.altitude), '#d8c9a8');
+    gauge(330, 118, 58, (state.headingDeg % 360) / 360, 'HEADING', Math.round(state.headingDeg) + '°', '#c98a4a');
+    gauge(448, 104, 46, state.rpm / 3000, 'RPM', Math.round(state.rpm), '#c24a3a');
     /* Artificial horizon miniature + sync readout. */
     ctx.save();
     ctx.beginPath(); ctx.arc(448, 205, 34, 0, 6.29); ctx.clip();
     ctx.translate(448, 205); ctx.rotate(-state.rollDeg * Math.PI / 180);
     var pp = clamp(state.pitchDeg, -50, 50) * 0.7;
-    ctx.fillStyle = '#8a5f6e'; ctx.fillRect(-40, -40 + pp, 80, 40);
-    ctx.fillStyle = '#4a3826'; ctx.fillRect(-40, pp, 80, 40);
+    ctx.fillStyle = '#7a6a58'; ctx.fillRect(-40, -40 + pp, 80, 40);
+    ctx.fillStyle = '#3a2e20'; ctx.fillRect(-40, pp, 80, 40);
     ctx.restore();
-    ctx.strokeStyle = '#ffc37a'; ctx.lineWidth = 3;
+    ctx.strokeStyle = '#e8a83e'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(428, 205); ctx.lineTo(468, 205); ctx.stroke();
-    ctx.fillStyle = '#f7faff'; ctx.font = '900 22px Arial'; ctx.textAlign = 'left';
+    ctx.fillStyle = '#f2e4c8'; ctx.font = '900 22px Arial'; ctx.textAlign = 'left';
     ctx.fillText('G ' + state.gForce.toFixed(1), 36, 232);
     ctx.fillText('FUEL ' + Math.round(state.fuel) + '%', 150, 232);
-    ctx.fillStyle = sync === null ? '#c9a888' : '#5a9a72';
+    ctx.fillStyle = sync === null ? '#d8a860' : '#a8b878';
     ctx.fillText(sync === null ? 'SOLO' : 'SYNC ' + Math.round(sync) + '%', 292, 232);
     panelTex.texture.needsUpdate = true;
   };

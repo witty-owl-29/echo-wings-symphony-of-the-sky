@@ -58,15 +58,17 @@ transmissions on the HUD.
   surfaces, tinted bubble canopy, prop-blur disc with tip arc,
   animated pilot (blinking, head tracking the formation, hands on the
   stick, cream scarf streaming in the slipstream)
-- Coloured display smoke as billowing soft puffs over a slim core ribbon,
-  swelling and dissolving with age in five dusk colours
+- Coloured display smoke as thick billowing soft puffs over a dense core
+  ribbon, swelling and dissolving with age in five dusk colours
 - Real analog six-pack (airspeed with colour arcs, altimeter, attitude,
   heading compass, vertical speed, RPM with redline) plus full digital
   instruments, all derived from the simulated state: airspeed,
   altimeter, VSI, artificial horizon, heading, G-force, RPM, throttle, smoke,
   fuel + fuel flow + endurance, angle of attack, stall margin, wind
   speed/direction, engine temperature, boost heat, slip, damage, next-ring
-  distance/bearing, Echo gap + sync trend — plus a live 3D cockpit gauge panel
+  distance/bearing, Echo gap + sync trend — plus a live 3D cockpit
+  dashboard in brushed dark metal with amber backlighting, mounted on the
+  coaming with side consoles, readable from the pilot's seat
 - Showground density: striped display-line pylons, sweeping dusk searchlights,
   crowd-line flags, stadium, runway, bridge, boats, balloons, lighthouse
 - Quick Show (3 aircraft), Championship (5 aircraft + medals), Free Flight,

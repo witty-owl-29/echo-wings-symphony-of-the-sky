@@ -83,8 +83,8 @@
         '  vec2 q = gl_PointCoord - 0.5;',
         '  float d = length(q) * 2.0;',
         '  float body = 1.0 - smoothstep(0.15, 1.0, d);',
-        '  float grain = 0.82 + 0.18 * sin(q.x * 21.0 + q.y * 17.0);',
-        '  gl_FragColor = vec4(vColor, vAlpha * body * body * grain);',
+        '  float grain = 0.86 + 0.14 * sin(q.x * 21.0 + q.y * 17.0);',
+        '  gl_FragColor = vec4(vColor, vAlpha * pow(body, 1.35) * grain);',
         '  #include <tonemapping_fragment>',
         '  #include <encodings_fragment>',
         '}'
@@ -142,9 +142,10 @@
           side.crossVectors(dir, camDir);
           if (side.lengthSq() < 0.001) side.set(0, 1, 0); else side.normalize();
           var age = now - p.birth;
-          /* Slim ribbon core only; the puffs carry the volume, so the
-             five colours stay readable without hard straight edges. */
-          var width = Math.min(0.85 + age * 0.42, 4.6);
+          /* Ribbon core under billowing puffs: thick enough that all
+             five colours read at a glance against sea and town, soft
+             enough to stay smoke rather than a solid plastic strip. */
+          var width = Math.min(1.2 + age * 0.58, 5.8);
           var drift = age * age * 0.06;
           var cx = p.pos.x + drift * 0.7, cy = p.pos.y + age * 0.55, cz = p.pos.z + drift * 0.35;
           /* Puff centre wanders off the ribbon line as it ages: seeded
@@ -155,8 +156,8 @@
           var jy = (seedB - Math.floor(seedB) - 0.5) * Math.min(age * 0.62, 3.8);
           var po = i * 3;
           puffPos[po] = cx + jx; puffPos[po + 1] = cy + jy; puffPos[po + 2] = cz + jx * 0.4;
-          puffSize[i] = 3.1 + age * 1.9;
-          puffAlpha[i] = Math.min(age / 0.35, 1) * Math.pow(1 - age / LIFE, 0.62) * 0.78;
+          puffSize[i] = 4.4 + age * 2.7;
+          puffAlpha[i] = Math.min(age / 0.3, 1) * Math.pow(1 - age / LIFE, 0.58) * 0.94;
           var o = i * 6;
           positions[o] = cx - side.x * width; positions[o + 1] = cy - side.y * width; positions[o + 2] = cz - side.z * width;
           positions[o + 3] = cx + side.x * width; positions[o + 4] = cy + side.y * width; positions[o + 5] = cz + side.z * width;
@@ -167,7 +168,7 @@
           colors[o + 3] = tmpC.r; colors[o + 4] = tmpC.g; colors[o + 5] = tmpC.b;
           puffCol[po] = tmpC.r; puffCol[po + 1] = tmpC.g; puffCol[po + 2] = tmpC.b;
           /* Alpha: quick bloom at the nozzle, long dissolve behind. */
-          var alpha = Math.min(age / 0.3, 1) * Math.pow(1 - age / LIFE, 0.55) * 0.88;
+          var alpha = Math.min(age / 0.25, 1) * Math.pow(1 - age / LIFE, 0.52) * 0.96;
           alphas[i * 2] = alpha; alphas[i * 2 + 1] = alpha;
         }
         geo.attributes.position.needsUpdate = true;

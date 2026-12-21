@@ -460,8 +460,8 @@
     /* Instrument panel with a live gauge canvas (drawn by the HUD module). */
     var panelTex = EW.textTexture(function () {}, 512, 256);
     var panel = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.82, 0.14),
-      [std(0x16222f), std(0x16222f), std(0x16222f), std(0x16222f),
-       new THREE.MeshBasicMaterial({ map: panelTex.texture }), std(0x16222f)]);
+      [std(0x1d1f21), std(0x1d1f21), std(0x1d1f21), std(0x1d1f21),
+       new THREE.MeshBasicMaterial({ map: panelTex.texture }), std(0x1d1f21)]);
     panel.position.set(0, 0.86, -1.48); panel.rotation.x = -0.46;
     group.add(panel);
     var glareShield = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.06, 0.24), std(0x101a26, 0.95));
@@ -473,16 +473,41 @@
     var stick = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.85, 8), std(0x1c242e, 0.7));
     stick.position.y = 0.42;
     stickPivot.add(stick);
-    var grip = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), std(0x8a3324, 0.6));
+    var grip = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), std(0x4a3428, 0.75));
     grip.position.y = 0.88;
     stickPivot.add(grip);
     group.add(stickPivot);
     var quadrant = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.8), std(0x2a3542, 0.85));
     quadrant.position.set(-0.72, 0.72, -0.35);
     group.add(quadrant);
+    /* Dashboard housing + side consoles, shown only from the pilot's
+       seat: they ground the raised panel in the airframe so it reads
+       as a fitted instrument coaming, never a floating sign. Outside
+       views keep the compact cockpit that fits under the canopy. */
+    var dashHousing = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.98, 0.52),
+      std(0x24262a, 0.72, 0.35));
+    dashHousing.position.set(0, 1.26, -1.46); dashHousing.rotation.x = -0.38;
+    dashHousing.visible = false;
+    group.add(dashHousing);
+    var coamingPad = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.13, 0.62),
+      std(0x33291f, 0.92));
+    coamingPad.position.set(0, 1.72, -1.52); coamingPad.rotation.x = -0.18;
+    coamingPad.visible = false;
+    group.add(coamingPad);
+    var consoles = [];
+    [-1, 1].forEach(function (s) {
+      var consoleBox = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.42, 1.5),
+        std(0x24262a, 0.8, 0.25));
+      consoleBox.position.set(s * 1.04, 0.76, -0.55);
+      consoleBox.visible = false;
+      group.add(consoleBox);
+      consoles.push(consoleBox);
+    });
     return {
       group: group, panelTex: panelTex, stick: stickPivot, canopy: canopy,
-      tub: tub, seat: seat, headrest: headrest, frames: frameMeshes
+      tub: tub, seat: seat, headrest: headrest, frames: frameMeshes,
+      panel: panel, glareShield: glareShield, quadrant: quadrant,
+      dashHousing: dashHousing, coamingPad: coamingPad, consoles: consoles
     };
   }
 
@@ -540,8 +565,32 @@
         cockpit.tub.visible = !on;
         cockpit.seat.visible = !on;
         cockpit.headrest.visible = !on;
+        /* Canopy frame arcs step aside from the seat: the nearest bow
+           would arch straight across the instrument panel. */
         cockpit.frames.forEach(function (f) { f.visible = !on; });
         tail.group.visible = !on;
+        cockpit.dashHousing.visible = on;
+        cockpit.coamingPad.visible = on;
+        cockpit.consoles.forEach(function (c) { c.visible = on; });
+        /* The pilot is hidden in this view, so the bare stick grip and
+           throttle quadrant would float as stray objects in mid-frame;
+           they step aside with him. The instrument panel moves up onto
+           the coaming line and grows to dashboard size so its analog
+           gauges read over the cowling instead of sinking behind the
+           fuselage deck; outside views keep the compact panel that
+           fits under the canopy. */
+        cockpit.stick.visible = !on;
+        cockpit.quadrant.visible = !on;
+        cockpit.glareShield.visible = !on;
+        if (on) {
+          cockpit.panel.position.set(0, 1.31, -1.14);
+          cockpit.panel.rotation.x = -0.38;
+          cockpit.panel.scale.set(1.26, 1.02, 1);
+        } else {
+          cockpit.panel.position.set(0, 0.86, -1.48);
+          cockpit.panel.rotation.x = -0.46;
+          cockpit.panel.scale.set(1, 1, 1);
+        }
       },
       setPaint: function (newPaint, newStripe) {
         root.traverse(function (o) {
@@ -555,9 +604,9 @@
       animate: function (dt, t, surfaces, rpm, bank, lookDirLocal, throttle) {
         prop.blades.rotation.z -= dt * (4 + rpm * 0.028);
         var blur = EW.clamp(rpm / 2600, 0, 1);
-        prop.disc.material.opacity = blur * (cockpitView ? 0.13 : 0.16);
-        prop.innerDisc.material.opacity = blur * (cockpitView ? 0.10 : 0.16);
-        prop.tipArc.material.opacity = blur * (cockpitView ? 0.22 : 0.38);
+        prop.disc.material.opacity = blur * (cockpitView ? 0.20 : 0.16);
+        prop.innerDisc.material.opacity = blur * (cockpitView ? 0.14 : 0.16);
+        prop.tipArc.material.opacity = blur * (cockpitView ? 0.34 : 0.38);
         if (pilot.scarf) {
           pilot.scarf.rotation.x = -0.14 + Math.sin(t * 9.2) * 0.13 * (0.4 + throttle);
           pilot.scarf.rotation.y = Math.sin(t * 6.7) * 0.22 * (0.4 + throttle) -

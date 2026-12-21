@@ -910,12 +910,13 @@
     camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 4);
     camera.updateProjectionMatrix();
     if (modeName === 'cockpit') {
-      /* Over the pilot's shoulder: gauge panel low in frame, nose and
-         prop blur ahead, both wings sweeping the lower corners and the
-         horizon readable above the cowling. */
-      tmpV.copy(focusPos).addScaledVector(axes.up, 2.52).addScaledVector(axes.fwd, -2.15);
+      /* Over the pilot's shoulder: the dashboard sits on the coaming
+         line low in frame, cowling shoulders and prop blur ahead, both
+         wings sweeping the lower corners, horizon and course ring
+         readable above the panel. Nothing floats in mid-frame. */
+      tmpV.copy(focusPos).addScaledVector(axes.up, 2.62).addScaledVector(axes.fwd, -2.0);
       camera.position.copy(tmpV);
-      tmpV2.copy(focusPos).addScaledVector(axes.fwd, 120).addScaledVector(axes.up, -30);
+      tmpV2.copy(focusPos).addScaledVector(axes.fwd, 120).addScaledVector(axes.up, -26);
       camera.up.copy(axes.up);
       camera.lookAt(tmpV2);
       camera.up.set(0, 1, 0);
@@ -1577,10 +1578,12 @@
       slotMarker.visible = false;
       corridorRings.forEach(function (r) { r.visible = false; });
       world.rings.forEach(function (r) { r.mesh.visible = false; });
-      /* Rear-quarter, close on the azure Echo: it fills the left-centre
-         foreground while gold, emerald and violet echelon away over
-         the glittering bay and the lit shore town. */
-      this.frameFormation(24, -17, 6, 26, 12, -12, 54);
+      /* Rear-quarter from further off the azure flank: the azure Echo
+         stays the big hero at left-centre with its pilot readable,
+         the echelon runs diagonally across open frame, and the violet
+         leader finishes clear of the right-hand HUD panel while five
+         thick smoke ribbons stream back toward the camera. */
+      this.frameFormation(30, -22, 9, 24, 17.5, -14, 54);
       EW.updateHud(hudView(), 0.016);
       shotFreeze = true;
       return this.snapshot();

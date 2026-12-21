@@ -18,20 +18,20 @@
      muted teal / warm white so five ribbons read apart at thumbnail size
      while every hue stays a realistic dusk colour, never neon. */
   EW.PASSES = [
-    { name: 'CRIMSON', color: 0xa8323c, css: '#b04048', smoke: 0xa03a30, lane: -28, reg: 'EW-01' },
-    { name: 'AZURE',   color: 0x2f5d8a, css: '#3f6d9a', smoke: 0x3d618c, lane: -14, reg: 'EW-02' },
-    { name: 'GOLD',    color: 0xc08a2e, css: '#c99840', smoke: 0xb9822e, lane: 0,   reg: 'EW-03' },
-    { name: 'EMERALD', color: 0x2e6b4f, css: '#3d7a5c', smoke: 0x2e6b57, lane: 14,  reg: 'EW-04' },
-    { name: 'VIOLET',  color: 0x6a5a7e, css: '#7a6a8e', smoke: 0xe8d8b8, lane: 28,  reg: 'EW-05' }
+    { name: 'CRIMSON', color: 0xa8323c, css: '#b04048', smoke: 0xb03a2e, lane: -28, reg: 'EW-01' },
+    { name: 'AZURE',   color: 0x2f5d8a, css: '#3f6d9a', smoke: 0x38689e, lane: -14, reg: 'EW-02' },
+    { name: 'GOLD',    color: 0xc08a2e, css: '#c99840', smoke: 0xc9902e, lane: 0,   reg: 'EW-03' },
+    { name: 'EMERALD', color: 0x2e6b4f, css: '#3d7a5c', smoke: 0x2c8260, lane: 14,  reg: 'EW-04' },
+    { name: 'VIOLET',  color: 0x6a5a7e, css: '#7a6a8e', smoke: 0xf0dcb0, lane: 28,  reg: 'EW-05' }
   ];
 
   /* Index order matches the five passes (recorded colour index = pass),
      then free-flight extras. Deep dusk hues: real airshow smoke is vivid,
      so these stay saturated enough to read as five separate ribbons. */
   EW.SMOKE_COLORS = [
-    { name: 'Brick red', hex: 0xa03a30 }, { name: 'Slate blue', hex: 0x3d618c },
-    { name: 'Amber', hex: 0xb9822e }, { name: 'Deep teal', hex: 0x2e6b57 },
-    { name: 'Warm white', hex: 0xe8d8b8 }, { name: 'Dusty violet', hex: 0x6a5a7e },
+    { name: 'Brick red', hex: 0xb03a2e }, { name: 'Slate blue', hex: 0x38689e },
+    { name: 'Amber', hex: 0xc9902e }, { name: 'Deep teal', hex: 0x2c8260 },
+    { name: 'Warm white', hex: 0xf0dcb0 }, { name: 'Dusty violet', hex: 0x6a5a7e },
     { name: 'Sunset', hex: 0xb4703f }, { name: 'Dusty rose', hex: 0xa86a72 }
   ];
 
